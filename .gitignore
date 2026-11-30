@@ -1,0 +1,12 @@
+# Python virtual environment and caches
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Local configuration and generated SQLite files
+.env
+*.sqlite3
+*.sqlite3-*
+
+# macOS Finder metadata
+.DS_Store
