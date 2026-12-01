@@ -5,7 +5,20 @@
 I used ChatGPT to review the case brief, identify the input files, draft a
 request for the CSVs, and prepare the initial project files.
 
+## SQLite ingestion
+
+ChatGPT helped draft the schema and the importer. The import was verified
+against both supplied deliveries, replays in both orders, and SQLite queries for
+the edited comment and its missing post.
+
 ## Corrections
 
-For each correction during implementation, record the AI suggestion, how I
-noticed the issue, and what I changed.
+1. The first AI-assisted comparison took the first occurrence of each comment
+   ID and counted 29 edited comments. Inspecting the two rows for `CM000276`
+   showed that both its original and edited versions are in delivery 2. The
+   importer now compares `edited_at` and detects 30 text changes.
+2. The initial data exploration joined campaign and product IDs as written,
+   which left campaign `C07` without a product. Checking the campaign name
+   against the product catalog revealed the likely `P1` to `P01` correction.
+   The importer applies the correction only to `C07`, and the joined result
+   was verified in SQLite.

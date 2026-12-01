@@ -5,15 +5,77 @@ exports of German and English campaign comments. It will store the data in
 SQLite, flag possible side effects for human review, and present the results
 on a simple web page.
 
-## Planned workflow
+## Run the SQLite import
 
-1. Inspect both deliveries and document the data quality issues.
-2. Load products, campaigns, posts, and comments into SQLite. Keep comments
-   with a missing post available for analysis and human review.
-3. Store openFDA reaction counts by active ingredient and analyze new or
-   edited comments with a language model.
-4. Show the campaign and product summaries and the review queue on a web
-   page. Export the classifications to `output/classified_comments.csv`.
+Use Python 3 with the built-in SQLite module. Place the supplied `data` folder
+next to `main.py` and run each command from the project directory.
 
-The next milestone is to inspect the CSV headers, identifiers, and changes
-between deliveries.
+```bash
+python3 main.py data/delivery_1
+python3 main.py data/delivery_2
+python3 main.py data/delivery_2
+```
+
+Each command imports one delivery into `campaign_insights.sqlite3`. Both
+deliveries use the same database. A delivery can contain only the tables that
+received records. For example, delivery 2 uses the product catalog already
+stored by delivery 1. Pass `--db path/to/run.sqlite3` to use a separate database
+for an experiment.
+
+| Run | New comments | Text updates | Comments stored | Missing post |
+|---|---:|---:|---:|---:|
+| Delivery 1 | 3,030 | 0 | 3,030 | 25 |
+| Delivery 2 | 434 | 30 | 3,464 | 29 |
+| Delivery 2 again | 0 | 0 | 3,464 | 29 |
+
+These counts were verified with the supplied files. Replaying delivery 1 after
+delivery 2 also preserves the 30 edited versions.
+
+## Database design
+
+```mermaid
+erDiagram
+    PRODUCTS ||--o{ CAMPAIGNS : contains
+    CAMPAIGNS ||--o{ POSTS : contains
+    POSTS |o--o{ COMMENTS : links
+```
+
+Every table uses its source identifier as its primary key. For example,
+`comment_id` identifies the same comment across deliveries. In the first
+delivery, comment `CM000517` links to post `PO0020`, campaign `C06` and the
+product `P03` (Dermolyx).
+
+### Comments with a missing post
+
+The importer retains each comment and its source identifier in `source_post_id`.
+The foreign key `post_id` is null until a matching post is present. This keeps
+the text available for screening, even if the product is unknown. A later
+delivery containing that post can resolve the link. For example, `CM000276` is
+stored with its original post ID `PO9682` and the newer comment text mentioning
+nausea.
+
+## Data cleaning decisions
+
+| Observation | Decision and reason |
+|---|---|
+| Some identifiers appear more than once. | Each ID gets one row. An exact duplicate collapses and a comment with the latest `edited_at` takes precedence. The program reports conflicting text with the same edit time as an input error, so the conflict can be investigated. |
+| Delivery 2 includes both versions of `CM000276`. | Compare edit timestamps instead of trusting CSV row order. This also protects an edited comment when an older delivery is replayed. |
+| Campaign `C07` refers to `P1`. The catalog lists the sleep aid as `P01`. | Apply a correction specifically for `C07`. The campaign name, “Exam Season Sleep”, supports this interpretation. |
+| Platform values include `FB`, `Insta` and `YT`. | Normalize platform aliases so reports group the same service together. |
+| Dates arrive in ISO, German and US formats and as Unix timestamps. | Store an ISO representation. For timestamps with no zone in the source, this importer assumes UTC so comparisons are consistent. |
+| Numeric fields contain German grouping separators or empty values. | Parse `25.000` as `25000` and store a missing count as null. |
+| Some comments contain HTML entities, surrounding whitespace or empty text. | Retain the source text, decode HTML entities and trim the copy intended for analysis. Keep empty comments in the database with their source IDs. |
+
+The importer validates file headers and uses a transaction for the database
+changes in a delivery. A failed import can be retried after correcting the
+input.
+
+## Remaining case requirements
+
+- Enrich ingredients with reaction counts from openFDA.
+- Analyze new and edited comments with an LLM and keep its prompt in a file.
+- Publish the local web report and export `output/classified_comments.csv`.
+
+With more time, the evaluation should include a larger set of reviewed
+German and English comments covering informal symptoms, mixed sentiment and
+context that arrives in later deliveries.
