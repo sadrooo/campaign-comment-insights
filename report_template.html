@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campaign Comment Insights</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f4f6f7;
+      --surface: #ffffff;
+      --ink: #172a34;
+      --muted: #4a606b;
+      --line: #d7e1e4;
+      --accent: #185e55;
+      --positive: #176450;
+      --negative: #9e3628;
+      --positive-bg: #eff8f3;
+      --negative-bg: #fff3ef;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    [hidden] { display: none !important; }
+    h1, h2, h3, h4, p, dl, dd, blockquote { margin: 0; }
+    a { color: var(--accent); text-underline-offset: .15em; }
+    code { font-size: .79rem; font-weight: 600; }
+    .wrap { width: min(100% - 3rem, 76rem); margin-inline: auto; }
+    .masthead { background: #172e37; color: white; }
+    .head-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 1.5rem;
+      padding-block: 1.85rem;
+    }
+    h1 {
+      font-size: clamp(1.65rem, 4vw, 2.45rem);
+      letter-spacing: -.042em;
+      font-weight: 680;
+    }
+    nav { display: flex; flex-wrap: wrap; gap: .6rem 1.1rem; }
+    nav a { color: #e2eff1; font-size: .88rem; font-weight: 550; }
+    nav a:last-child { color: #b6efe0; }
+    main { padding-block: 1.6rem 3.5rem; }
+    main > section + section { margin-top: 2rem; }
+    section { scroll-margin-top: 1rem; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: .85rem;
+    }
+    .metric {
+      display: flex;
+      flex-direction: column-reverse;
+      align-items: start;
+      padding: .8rem 1rem;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: .7rem;
+    }
+    .metric dt { color: var(--muted); font-size: .86rem; }
+    .metric dd { font-size: 1.65rem; font-weight: 680; font-variant-numeric: tabular-nums; }
+    .metric-review { background: #edf7f4; border-color: #b6d7cd; }
+    .metric-review dd { color: var(--accent); }
+    h2 { font-size: 1.36rem; letter-spacing: -.021em; font-weight: 670; margin-bottom: .65rem; }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: .7rem;
+      background: var(--surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: .9rem;
+      white-space: nowrap;
+    }
+    th, td { padding: .55rem .85rem; border-bottom: 1px solid var(--line); }
+    thead th { background: #ebf0f2; font-size: .78rem; }
+    thead th:not(:first-child), td { text-align: right; }
+    tbody th { font-weight: 530; }
+    tbody th code { margin-left: .55rem; color: var(--muted); font-weight: 510; }
+    tbody tr:last-child > * { border-bottom: none; }
+    td { font-variant-numeric: tabular-nums; }
+    .total { font-weight: 690; background: #f4f7f8; }
+    .positive-head { color: var(--positive); background: var(--positive-bg); }
+    .negative-head { color: var(--negative); background: var(--negative-bg); }
+    .products { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; }
+    .product, .review-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: .7rem;
+      padding: 1rem;
+      min-width: 0;
+    }
+    .product header, .review-card header { display: flex; justify-content: space-between; gap: .6rem; }
+    .product h3, .review-card h3 { font-size: 1.03rem; font-weight: 650; }
+    .product header code, .review-card h3 code { color: var(--accent); }
+    .ingredient, .source-date, .muted, .empty-inline { color: var(--muted); font-size: .83rem; }
+    .product-count {
+      margin-block: .65rem;
+      color: var(--accent);
+      background: #edf7f4;
+      border-radius: .4rem;
+      padding: .38rem .55rem;
+      font-size: .84rem;
+    }
+    .product-count strong { margin-right: .25rem; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+    h4 { font-size: .85rem; font-weight: 650; margin-bottom: .35rem; }
+    .term-list > div {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: .65rem;
+      padding: .3rem 0;
+      border-bottom: 1px solid #e8edef;
+    }
+    .term-list dt { font-size: .76rem; overflow-wrap: anywhere; }
+    .term-list dd { font-size: .81rem; font-weight: 560; font-variant-numeric: tabular-nums; }
+    .source-date { margin-top: .5rem; }
+    .data-note { margin: .55rem 0 .85rem; max-width: 68ch; color: var(--muted); font-size: .83rem; }
+    .unresolved { background: #fffaf1; }
+    .filters {
+      display: grid;
+      grid-template-columns: minmax(0, 15rem) minmax(0, 23rem);
+      gap: .85rem;
+      margin-bottom: .65rem;
+    }
+    .filters label { color: var(--muted); font-size: .84rem; font-weight: 550; }
+    input, select {
+      display: block;
+      min-width: 0;
+      width: 100%;
+      padding: .55rem .65rem;
+      margin-top: .23rem;
+      font: inherit;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid #aebfc6;
+      border-radius: .4rem;
+    }
+    :focus-visible { outline: 3px solid #1a7769; outline-offset: 3px; }
+    .review-list { display: grid; gap: .65rem; margin-top: .55rem; }
+    .review-card blockquote { margin: .38rem 0 .65rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .review-sentiment { color: var(--muted); font-size: .81rem; }
+    .context { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+    .context dt, .reason strong { color: var(--muted); font-size: .76rem; font-weight: 610; }
+    .context dd { font-size: .87rem; overflow-wrap: anywhere; }
+    .reason { margin-top: .65rem; padding-top: .55rem; border-top: 1px solid var(--line); font-size: .88rem; }
+    .reason strong { margin-right: .26rem; }
+    .empty { color: var(--muted); padding: 1rem; border: 1px dashed var(--line); border-radius: .6rem; }
+    @media (max-width: 760px) {
+      .head-inner { flex-direction: column; align-items: start; gap: .55rem; padding-block: 1.3rem; }
+      .wrap { width: min(100% - 1.8rem, 76rem); }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .products { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 460px) {
+      .filters { grid-template-columns: 1fr; gap: .55rem; }
+      .context { grid-template-columns: 1fr; gap: .35rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap head-inner">
+      <h1>Campaign Comment Insights</h1>
+      <nav aria-label="Report sections">
+        <a href="#campaigns">Campaign sentiment</a>
+        <a href="#products">Products</a>
+        <a href="#review">Review queue</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <dl class="metrics" aria-label="Comment totals">
+      <div class="metric"><dt>Comments</dt><dd>$comment_total</dd></div>
+      <div class="metric"><dt>Classified</dt><dd>$classified_total</dd></div>
+      <div class="metric metric-review"><dt>Flagged for review</dt><dd>$review_total</dd></div>
+      <div class="metric"><dt>Unresolved posts</dt><dd>$missing_total</dd></div>
+    </dl>
+
+    <section id="campaigns" aria-labelledby="campaigns-heading">
+      <h2 id="campaigns-heading">Sentiment by campaign</h2>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Campaign sentiment table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Campaign</th>
+              <th scope="col" class="positive-head">Positive</th>
+              <th scope="col">Neutral</th>
+              <th scope="col" class="negative-head">Negative</th>
+              <th scope="col">Pending</th>
+              <th scope="col">Total</th>
+            </tr>
+          </thead>
+          <tbody>$sentiment_rows</tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="products" aria-labelledby="products-heading">
+      <h2 id="products-heading">Possible side effects by product</h2>
+      <p class="data-note">openFDA counts cover reports that mention the ingredient. A report can list several drugs and several reactions.
+        <a href="https://open.fda.gov/apis/drug/event/">openFDA data notes</a>
+      </p>
+      <div class="products">$product_cards</div>
+    </section>
+
+    <section id="review" aria-labelledby="review-heading">
+      <h2 id="review-heading">Needs human review</h2>
+      <div class="filters">
+        <label for="review-product">Product
+          <select id="review-product">
+            <option value="">All products</option>
+            $product_options
+          </select>
+        </label>
+        <label for="review-search">Find a comment
+          <input id="review-search" type="search" placeholder="Comment ID or text">
+        </label>
+      </div>
+      <p id="review-count" class="muted" aria-live="polite">Showing $review_total flagged comments</p>
+      <div id="review-list" class="review-list">$review_cards</div>
+      <p id="review-empty" class="empty" $empty_review>No flagged comments match this view.</p>
+    </section>
+  </main>
+  <script>
+    const product = document.querySelector("#review-product");
+    const search = document.querySelector("#review-search");
+    const cards = Array.from(document.querySelectorAll(".review-card"));
+    const count = document.querySelector("#review-count");
+    const empty = document.querySelector("#review-empty");
+    const number = new Intl.NumberFormat("en");
+
+    function filterReviews() {
+      const query = search.value.trim().toLowerCase();
+      let visible = 0;
+      for (const card of cards) {
+        const productMatches = !product.value || card.dataset.product === product.value;
+        const textMatches = !query || card.textContent.toLowerCase().includes(query);
+        card.hidden = !(productMatches && textMatches);
+        if (!card.hidden) visible += 1;
+      }
+      count.textContent = "Showing " + number.format(visible) + " of "
+        + number.format(cards.length) + " flagged comments";
+      empty.hidden = visible > 0;
+    }
+
+    product.addEventListener("change", filterReviews);
+    search.addEventListener("input", filterReviews);
+  </script>
+</body>
+</html>
