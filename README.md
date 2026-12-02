@@ -6,9 +6,11 @@ review, and generates a local web report.
 
 ## Run the complete pipeline
 
-Put the supplied `data` folder next to the Python files. Use Python 3 and
-an active Ollama installation with the local model described below. An
-internet connection is needed for the initial openFDA lookups and model download.
+Put the `data` folder from the exercise archive next to the Python files.
+It should contain `delivery_1` and `delivery_2`. The pipeline uses Python's
+standard library and an active Ollama installation with the local model
+described below. An internet connection is needed for the initial openFDA
+lookups and model download. The pipeline was tested with Python 3.12 and 3.13.
 
 ```bash
 python3 pipeline.py data/delivery_1
@@ -93,6 +95,18 @@ nausea.
 The importer validates file headers and uses a transaction for the database
 changes in a delivery. A failed import can be retried after correcting the
 input.
+
+## Results from the supplied deliveries
+
+The completed run on macOS classified all **3,464 comments**, flagged **150**
+for human review, and retained **29 comments with an unresolved post**. The
+dashboard showed 40 flagged comments for Calmeryn Night, 49 for Gastrelle
+and 59 for Dermolyx. Two flagged comments had an unresolved product.
+
+After both deliveries were processed, replaying delivery 2 reported **0 new
+comments, 0 text updates and 0 model calls**. It regenerated the dashboard and
+the CSV with 3,464 rows using the stored classifications. The three openFDA
+lookups were also reused.
 
 ## Import openFDA reported terms
 

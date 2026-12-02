@@ -26,6 +26,11 @@ local HTML report. The integration checks used the supplied deliveries and
 controlled API responses to verify replays, current-text matching and the
 unresolved-post review entry.
 
+On my Mac, I fetched the openFDA terms for all three products, ran the local
+model on all 3,464 comments and generated the report with 150 comments flagged
+for review. I then ran the delivery 2 pipeline again. It reported zero new
+comments, zero text updates, zero model calls and three reused openFDA lookups.
+
 ## Corrections
 
 1. The first AI-assisted comparison took the first occurrence of each comment
