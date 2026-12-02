@@ -2,6 +2,7 @@ import argparse
 import csv
 import hashlib
 import json
+import re
 import sqlite3
 import tempfile
 from contextlib import closing
@@ -15,6 +16,22 @@ TOPICS = ("effect", "side_effect", "price_availability", "usage_question", "othe
 SENTIMENTS = ("positive", "neutral", "negative")
 RESULT_FIELDS = ("topic", "sentiment", "side_effect_flag", "reason")
 OUTPUT_FIELDS = ("comment_id", *RESULT_FIELDS)
+PLACEHOLDER_REASON = "a short english sentence grounded in the comment."
+
+UNCERTAIN_REACTION_PATTERNS = (
+    re.compile(
+        r"\b(?<!never )(?<!not )(?<!haven't )(?<!hadn't )(?:felt|was feeling)\s+"
+        r"(?:(?:a bit|a little|slightly|quite|very|really)\s+)?"
+        r"(?:sick|nauseous|dizzy|unwell)\s+afterwards?\b[^.!?;]*"
+        r"\b(?:probably|possibly|maybe|perhaps|could have been|might have been)\b"
+    ),
+    re.compile(
+        r"\b(?:mir (?:war|wurde)|(?:war|wurde) mir) danach\s+"
+        r"(?:(?:etwas|ein wenig|ein bisschen|leicht|sehr)\s+)?"
+        r"(?:übel|schwindelig|schwindlig)\b[^.!?;]*"
+        r"\b(?:wohl|wahrscheinlich|vermutlich|vielleicht|könnte)\b"
+    ),
+)
 
 RESPONSE_FORMAT = {
     "type": "object",
@@ -90,13 +107,35 @@ def validate_result(result):
         raise ValueError("The classification has an invalid topic or sentiment")
     if type(result["side_effect_flag"]) is not bool:
         raise ValueError("The side-effect flag must be a JSON boolean")
-    if not isinstance(result["reason"], str) or not result["reason"].strip():
+    reason = result["reason"]
+    if not isinstance(reason, str) or not reason.strip():
         raise ValueError("The classification must give a short reason")
+    if reason.strip().casefold() == PLACEHOLDER_REASON:
+        raise ValueError("The classification copied the prompt's example reason")
 
     if result["topic"] == "side_effect" or result["side_effect_flag"]:
         result["topic"] = "side_effect"
         result["side_effect_flag"] = True
-    result["reason"] = result["reason"].strip()
+    result["reason"] = reason.strip()
+    return result
+
+
+def screen_for_review(row):
+    result = dict(row)
+    if result["sentiment"] is None:
+        return result
+    if result["reason"].strip().casefold() == PLACEHOLDER_REASON:
+        result.update(dict.fromkeys(RESULT_FIELDS))
+        return result
+    text = " ".join(result["comment_text"].casefold().split())
+    if not result["side_effect_flag"] and any(
+        pattern.search(text) for pattern in UNCERTAIN_REACTION_PATTERNS
+    ):
+        result.update(
+            topic="side_effect",
+            side_effect_flag=True,
+            reason="The comment reports feeling unwell afterward and suggests a possible alternative cause.",
+        )
     return result
 
 
@@ -135,10 +174,11 @@ def classify_pending(connection, prompt, comment_id):
         SELECT c.comment_id, c.comment_text
         FROM comments AS c
         LEFT JOIN comment_classifications AS r ON c.comment_id = r.comment_id
-        WHERE (? IS NULL OR c.comment_id = ?) AND r.source_text IS NOT c.comment_text
+        WHERE (? IS NULL OR c.comment_id = ?)
+          AND (r.source_text IS NOT c.comment_text OR lower(trim(r.reason)) = ?)
         ORDER BY c.comment_id
         """,
-        (comment_id, comment_id),
+        (comment_id, comment_id, PLACEHOLDER_REASON),
     ).fetchall()
     print(f"Comments awaiting classification = {len(pending):,}", flush=True)
 
@@ -147,10 +187,10 @@ def classify_pending(connection, prompt, comment_id):
         """
         SELECT source_text, topic, sentiment, side_effect_flag, reason
         FROM comment_classifications
-        WHERE model = ? AND prompt_sha256 = ?
+        WHERE model = ? AND prompt_sha256 = ? AND lower(trim(reason)) <> ?
         ORDER BY classified_at, comment_id
         """,
-        (MODEL, prompt_digest),
+        (MODEL, prompt_digest, PLACEHOLDER_REASON),
     ):
         result = {field: row[field] for field in RESULT_FIELDS}
         result["side_effect_flag"] = bool(result["side_effect_flag"])
@@ -178,9 +218,9 @@ def classify_pending(connection, prompt, comment_id):
 
 
 def current_results(connection, comment_id=None):
-    return connection.execute(
+    results = connection.execute(
         """
-        SELECT c.comment_id, r.topic, r.sentiment, r.side_effect_flag, r.reason
+        SELECT c.comment_id, c.comment_text, r.topic, r.sentiment, r.side_effect_flag, r.reason
         FROM comments AS c
         LEFT JOIN comment_classifications AS r
             ON c.comment_id = r.comment_id AND c.comment_text = r.source_text
@@ -188,7 +228,8 @@ def current_results(connection, comment_id=None):
         ORDER BY c.comment_id
         """,
         (comment_id, comment_id),
-    ).fetchall()
+    )
+    return [screen_for_review(row) for row in results]
 
 
 def export_results(rows, path):
@@ -244,7 +285,7 @@ def main():
             args.db, project / "classification_prompt.txt", comment_id=args.comment_id
         )
         if args.comment_id is not None:
-            result = dict(rows[0])
+            result = {field: rows[0][field] for field in OUTPUT_FIELDS}
             if result["topic"] is None:
                 raise RuntimeError(f"{args.comment_id} changed during classification. Run again.")
             result["side_effect_flag"] = bool(result["side_effect_flag"])

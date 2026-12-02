@@ -7,6 +7,8 @@ from html import escape
 from pathlib import Path
 from string import Template
 
+from classify_comments import screen_for_review
+
 
 PROJECT = Path(__file__).parent
 SENTIMENT_COLUMNS = ("positive", "neutral", "negative", "pending")
@@ -30,12 +32,12 @@ def load_report_data(database):
         ).fetchall()
         if "comment_classifications" in tables:
             results = """
-                SELECT comment_id, source_text, sentiment, side_effect_flag, reason
+                SELECT comment_id, source_text, topic, sentiment, side_effect_flag, reason
                 FROM comment_classifications
             """
         else:
             results = """
-                SELECT NULL AS comment_id, NULL AS source_text, NULL AS sentiment,
+                SELECT NULL AS comment_id, NULL AS source_text, NULL AS topic, NULL AS sentiment,
                        NULL AS side_effect_flag, NULL AS reason
                 WHERE 0
             """
@@ -44,7 +46,7 @@ def load_report_data(database):
             SELECT c.comment_id, c.comment_text, c.source_post_id, c.post_id,
                    p.platform, a.campaign_id, a.campaign_name,
                    d.product_id, d.product_name,
-                   r.sentiment, r.side_effect_flag, r.reason
+                   r.topic, r.sentiment, r.side_effect_flag, r.reason
             FROM comments AS c
             LEFT JOIN posts AS p ON c.post_id = p.post_id
             LEFT JOIN campaigns AS a ON p.campaign_id = a.campaign_id
@@ -64,7 +66,7 @@ def load_report_data(database):
                 LEFT JOIN openfda_reactions AS r ON l.product_id = r.product_id
                 ORDER BY l.product_id, r.report_count DESC, r.term
             """).fetchall()
-    return products, campaigns, comments, fda_rows
+    return products, campaigns, [screen_for_review(row) for row in comments], fda_rows
 
 
 def sentiment_rows(campaigns, comments):

@@ -98,7 +98,7 @@ input.
 
 ## Results from the supplied deliveries
 
-The completed run on macOS classified all **3,464 comments**, flagged **150**
+The first complete run on macOS exported **3,464 comments**, flagged **150**
 for human review, and retained **29 comments with an unresolved post**. The
 dashboard showed 40 flagged comments for Calmeryn Night, 49 for Gastrelle
 and 59 for Dermolyx. Two flagged comments had an unresolved product.
@@ -162,6 +162,11 @@ the four response fields and commits each result as it is saved. If a
 classification fails, the terminal shows the comment ID. Running the command
 again resumes from pending comments.
 
+There is a second screening rule for a reported symptom afterward with a
+tentative alternative cause. This rule can add a review flag to the output
+while preserving the original model response in SQLite. The dashboard and
+CSV apply the same rule.
+
 When every comment has a current result, the batch command exports
 `output/classified_comments.csv`. The output has the five requested columns
 and lowercase boolean values. Model performance varies with local hardware.
@@ -187,8 +192,30 @@ that match the current comment text. Unresolved posts keep their source IDs
 in the review queue. The report identifies pending classification and
 ingredient lookups during a partial run.
 
-## Further evaluation
+## Labelled sample evaluation
 
-With more time, the evaluation should include a larger set of reviewed
+I compared the initial model output with the supplied labelled sample on
+19 matching current comment texts. The text of `CM001235` differed from the
+labelled version, so that row was excluded.
+
+| Label | Agreement on 19 comments |
+|---|---:|
+| Topic | 13 |
+| Sentiment | 14 |
+| Side-effect flag | 18 |
+
+The model flagged 2 of the 3 positive reference examples and gave 0 false
+alarms among the 16 negative examples. It missed `CM001873`, where the
+commenter described feeling sick afterward and guessed that pizza was the
+cause. The label is for potential human review, so the tentative alternative
+cause is compatible with flagging. I clarified this in the prompt and added
+the second screening rule for this kind of wording in English and German.
+
+The audit also found 366 results whose reason copied a placeholder sentence
+from the initial prompt. The revised pipeline treats these rows as pending
+and reuses the other valid results. Repeated copies of unrelated promotional
+comments accounted for some topic disagreements in the sample.
+
+With more time, I would evaluate a larger, independently reviewed sample of
 German and English comments covering informal symptoms, mixed sentiment and
 context that arrives in later deliveries.

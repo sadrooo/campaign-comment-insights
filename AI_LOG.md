@@ -31,6 +31,13 @@ model on all 3,464 comments and generated the report with 150 comments flagged
 for review. I then ran the delivery 2 pipeline again. It reported zero new
 comments, zero text updates, zero model calls and three reused openFDA lookups.
 
+Comparing the saved outputs with the supplied labels uncovered a missed
+symptom that the writer said was probably caused by food. I also found 366
+rows where the model copied a sample sentence into the reason field. The
+prompt now describes the output fields in prose and includes an example of
+symptoms with an uncertain cause. The pipeline queues only the invalid
+reason rows for repair and applies a shared review rule to the outputs.
+
 ## Corrections
 
 1. The first AI-assisted comparison took the first occurrence of each comment
