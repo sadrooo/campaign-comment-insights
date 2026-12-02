@@ -108,6 +108,11 @@ comments, 0 text updates and 0 model calls**. It regenerated the dashboard and
 the CSV with 3,464 rows using the stored classifications. The three openFDA
 lookups were also reused.
 
+The subsequent quality check found reasons that needed repair. On macOS, the
+repair run processed 366 invalid reasons with 187 model calls and 179
+identical-text reuses. The refreshed report shows **159 comments flagged for
+review**, with classifications exported for all 3,464 comments.
+
 ## Import openFDA reported terms
 
 After importing the product catalog, run the enrichment from the project directory.

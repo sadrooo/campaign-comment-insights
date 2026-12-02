@@ -38,6 +38,10 @@ prompt now describes the output fields in prose and includes an example of
 symptoms with an uncertain cause. The pipeline queues only the invalid
 reason rows for repair and applies a shared review rule to the outputs.
 
+The repair run on my Mac processed the 366 pending results with 187 model
+calls and 179 identical-text reuses. It exported 3,464 classifications and
+regenerated the report with 159 comments flagged for review.
+
 ## Corrections
 
 1. The first AI-assisted comparison took the first occurrence of each comment
