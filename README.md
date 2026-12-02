@@ -38,6 +38,7 @@ erDiagram
     PRODUCTS ||--o{ CAMPAIGNS : contains
     CAMPAIGNS ||--o{ POSTS : contains
     POSTS |o--o{ COMMENTS : links
+    COMMENTS ||--o| COMMENT_CLASSIFICATIONS : has
     PRODUCTS ||--o| OPENFDA_LOOKUPS : has
     OPENFDA_LOOKUPS ||--o{ OPENFDA_REACTIONS : contains
 ```
@@ -97,10 +98,43 @@ On macOS, the Python.org installer includes a certificate setup command.
 Complete that step if Python cannot verify the HTTPS certificate.
 [Python for macOS installation](https://docs.python.org/3.13/using/mac.html#installation-steps)
 
+## Classify comments locally
+
+Install and start Ollama. On macOS, download the app and move it to
+Applications. The model download is about 2.5 GB.
+[Ollama installation for macOS](https://docs.ollama.com/macos)
+
+```bash
+ollama pull qwen3:4b-instruct-2507-q4_K_M
+python3 classify_comments.py --comment-id CM000517
+python3 classify_comments.py
+```
+
+The first classification command reads one comment from SQLite, requests a
+structured result from the local Ollama server, and stores the result. If
+delivery 2 is loaded, the sample includes the edited rash report and should
+have the topic `side_effect` with `side_effect_flag` set to true.
+
+The final command processes all comments awaiting classification. Results
+contain the classified text, model name and prompt fingerprint alongside the
+requested fields. The program queues new IDs and changed text, and it reuses
+a matching model result for identical normalized text. It writes one row per
+comment. A repeat run on a fully classified delivery reports zero model calls.
+
+The prompt prioritizes possible side effects for human review. If the model
+sets either the side-effect topic or flag, the program sets both. It validates
+the four response fields and commits each result as it is saved. If a
+classification fails, the terminal shows the comment ID. Running the command
+again resumes from pending comments.
+
+When every comment has a current result, the batch command exports
+`output/classified_comments.csv`. The output has the five requested columns
+and lowercase boolean values. Model performance varies with local hardware.
+[Ollama structured responses](https://docs.ollama.com/capabilities/structured-outputs)
+
 ## Remaining case requirements
 
-- Analyze new and edited comments with an LLM and keep its prompt in a file.
-- Publish the local web report and export `output/classified_comments.csv`.
+- Publish the local web report.
 
 With more time, the evaluation should include a larger set of reviewed
 German and English comments covering informal symptoms, mixed sentiment and

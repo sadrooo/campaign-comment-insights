@@ -11,6 +11,13 @@ ChatGPT helped draft the schema and the importer. The import was verified
 against both supplied deliveries, replays in both orders, and SQLite queries for
 the edited comment and its missing post.
 
+## Comment classification
+
+ChatGPT helped draft the classification prompt and implement the local Ollama
+client. The SQLite resume logic, JSON validation and CSV export were exercised
+with controlled model responses. The Mac smoke test checks the actual model
+on the edited version of `CM000517`.
+
 ## Corrections
 
 1. The first AI-assisted comparison took the first occurrence of each comment
