@@ -38,9 +38,11 @@ erDiagram
     PRODUCTS ||--o{ CAMPAIGNS : contains
     CAMPAIGNS ||--o{ POSTS : contains
     POSTS |o--o{ COMMENTS : links
+    PRODUCTS ||--o| OPENFDA_LOOKUPS : has
+    OPENFDA_LOOKUPS ||--o{ OPENFDA_REACTIONS : contains
 ```
 
-Every table uses its source identifier as its primary key. For example,
+Each source table uses its source identifier as its primary key. For example,
 `comment_id` identifies the same comment across deliveries. In the first
 delivery, comment `CM000517` links to post `PO0020`, campaign `C06` and the
 product `P03` (Dermolyx).
@@ -70,9 +72,33 @@ The importer validates file headers and uses a transaction for the database
 changes in a delivery. A failed import can be retried after correcting the
 input.
 
+## Import openFDA reported terms
+
+After importing the product catalog, run the enrichment from the project directory.
+
+```bash
+python3 enrich_openfda.py
+```
+
+The script queries the openFDA Drug Adverse Event API for the five most
+reported terms per ingredient. It removes the trailing strength from the
+query name and expands `HCl` to `HYDROCHLORIDE`. The catalog value, query
+name, source URL, and retrieval time are stored for each product. The term
+and report count are stored as returned by the API. A successful refresh
+replaces that product's previous list in one transaction. A failed refresh
+reports the error and retains the most recent successful counts.
+
+The counts summarize terms in reports that mention the ingredient. Individual
+reports can list several drugs and several reactions. Some terms describe
+use or effectiveness, such as `OFF LABEL USE` and `DRUG INEFFECTIVE`.
+[openFDA Drug Adverse Event API](https://open.fda.gov/apis/drug/event/)
+
+On macOS, the Python.org installer includes a certificate setup command.
+Complete that step if Python cannot verify the HTTPS certificate.
+[Python for macOS installation](https://docs.python.org/3.13/using/mac.html#installation-steps)
+
 ## Remaining case requirements
 
-- Enrich ingredients with reaction counts from openFDA.
 - Analyze new and edited comments with an LLM and keep its prompt in a file.
 - Publish the local web report and export `output/classified_comments.csv`.
 

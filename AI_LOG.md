@@ -22,3 +22,7 @@ the edited comment and its missing post.
    against the product catalog revealed the likely `P1` to `P01` correction.
    The importer applies the correction only to `C07`, and the joined result
    was verified in SQLite.
+3. The first AI-assisted Python request assumed that the Python installation
+   could verify HTTPS after the browser request worked. The terminal returned
+   `SSLCertVerificationError`. I ran the Python.org certificate setup command
+   and repeated the same request. Python then printed five live openFDA counts.
