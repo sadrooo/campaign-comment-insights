@@ -15,8 +15,16 @@ the edited comment and its missing post.
 
 ChatGPT helped draft the classification prompt and implement the local Ollama
 client. The SQLite resume logic, JSON validation and CSV export were exercised
-with controlled model responses. The Mac smoke test checks the actual model
-on the edited version of `CM000517`.
+with controlled model responses. On my Mac, a run against a fresh database
+made one model call and classified the edited version of `CM000517` as
+`side_effect` with the flag set to true.
+
+## Report and pipeline
+
+ChatGPT helped combine the existing stages into one command and draft the
+local HTML report. The integration checks used the supplied deliveries and
+controlled API responses to verify replays, current-text matching and the
+unresolved-post review entry.
 
 ## Corrections
 

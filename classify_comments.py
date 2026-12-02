@@ -215,6 +215,23 @@ def export_results(rows, path):
             temporary.unlink(missing_ok=True)
 
 
+def classify_database(database, prompt_path, *, comment_id=None):
+    if not database.is_file():
+        raise ValueError("Import a delivery first to create the SQLite database.")
+    prompt = prompt_path.read_text(encoding="utf-8")
+    if not prompt.strip():
+        raise ValueError("classification_prompt.txt is empty.")
+    with closing(sqlite3.connect(database)) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.executescript(SCHEMA)
+        classify_pending(connection, prompt, comment_id)
+        rows = current_results(connection, comment_id)
+    if not rows:
+        raise ValueError("No matching comments in the SQLite database.")
+    return rows
+
+
 def main():
     project = Path(__file__).parent
     parser = argparse.ArgumentParser(description="Classify new and edited comments with local Ollama.")
@@ -223,29 +240,19 @@ def main():
     args = parser.parse_args()
 
     try:
-        if not args.db.is_file():
-            raise ValueError("Import a delivery first to create the SQLite database.")
-        prompt = (project / "classification_prompt.txt").read_text(encoding="utf-8")
-        if not prompt.strip():
-            raise ValueError("classification_prompt.txt is empty.")
-        with closing(sqlite3.connect(args.db)) as connection:
-            connection.row_factory = sqlite3.Row
-            connection.execute("PRAGMA foreign_keys = ON")
-            connection.executescript(SCHEMA)
-            classify_pending(connection, prompt, args.comment_id)
-            rows = current_results(connection, args.comment_id)
-            if not rows:
-                raise ValueError("No matching comments in the SQLite database.")
-            if args.comment_id is not None:
-                result = dict(rows[0])
-                if result["topic"] is None:
-                    raise RuntimeError(f"{args.comment_id} changed during classification. Run again.")
-                result["side_effect_flag"] = bool(result["side_effect_flag"])
-                print(json.dumps(result, indent=2, ensure_ascii=False))
-            else:
-                output = project / "output" / "classified_comments.csv"
-                export_results(rows, output)
-                print(f"Exported {len(rows):,} rows to {output}")
+        rows = classify_database(
+            args.db, project / "classification_prompt.txt", comment_id=args.comment_id
+        )
+        if args.comment_id is not None:
+            result = dict(rows[0])
+            if result["topic"] is None:
+                raise RuntimeError(f"{args.comment_id} changed during classification. Run again.")
+            result["side_effect_flag"] = bool(result["side_effect_flag"])
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+        else:
+            output = project / "output" / "classified_comments.csv"
+            export_results(rows, output)
+            print(f"Exported {len(rows):,} rows to {output}")
     except (OSError, sqlite3.Error, HTTPException, RuntimeError, ValueError) as error:
         parser.exit(1, f"Classification failed. {error}\n")
 

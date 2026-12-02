@@ -117,7 +117,7 @@ def store_counts(connection, product_id, source_ingredient, ingredient, url, cou
         )
 
 
-def enrich(database):
+def enrich(database, *, only_missing=False):
     if not database.is_file():
         raise ValueError("Import a delivery first to create the SQLite database.")
 
@@ -130,6 +130,13 @@ def enrich(database):
         if not products:
             raise ValueError("Import a delivery first to populate the products table.")
         connection.executescript(SCHEMA)
+        if only_missing:
+            completed = set(connection.execute(
+                "SELECT product_id, source_ingredient FROM openfda_lookups"
+            ))
+            pending = [row for row in products if row not in completed]
+            print(f"openFDA lookups already stored = {len(products) - len(pending)}")
+            products = pending
 
         for product_id, source_ingredient in products:
             try:

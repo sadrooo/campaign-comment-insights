@@ -1,9 +1,30 @@
 # Campaign Comment Insights
 
-This take-home project for the WEFRA LIFE Innovation Hub will process CSV
-exports of German and English campaign comments. It will store the data in
-SQLite, flag possible side effects for human review, and present the results
-on a simple web page.
+This take-home project for the WEFRA LIFE Innovation Hub imports German and
+English campaign comments into SQLite, flags possible side effects for human
+review, and generates a local web report.
+
+## Run the complete pipeline
+
+Put the supplied `data` folder next to the Python files. Use Python 3 and
+an active Ollama installation with the local model described below. An
+internet connection is needed for the initial openFDA lookups and model download.
+
+```bash
+python3 pipeline.py data/delivery_1
+python3 pipeline.py data/delivery_2
+```
+
+Each command imports one delivery, fills missing openFDA lookups, classifies
+new or edited comments, and refreshes the report. It writes the following files.
+
+- `output/classified_comments.csv` contains the five requested classification columns.
+- `output/report.html` is the dashboard. Open it in your browser.
+
+Run the same delivery again to verify that no additional comments or model
+calls are needed. The command accepts `--db` and `--output-dir` to keep an
+experiment in a separate location. If an API request or model response fails,
+the terminal reports it and retains the completed work for the next run.
 
 ## Run the SQLite import
 
@@ -132,9 +153,27 @@ When every comment has a current result, the batch command exports
 and lowercase boolean values. Model performance varies with local hardware.
 [Ollama structured responses](https://docs.ollama.com/capabilities/structured-outputs)
 
-## Remaining case requirements
+## Open or refresh the report
 
-- Publish the local web report.
+The report shows sentiment and pending counts per campaign. Product cards
+display flagged-comment counts alongside the source's reported terms. The
+review queue includes comment text, the model's reason, and the product,
+campaign and post when available. Use the product selector or search for a
+comment ID or phrase.
+
+Run this command to generate the report from an existing database while
+classification is underway or after using the individual stages.
+
+```bash
+python3 report.py
+```
+
+Open `output/report.html` in a browser. The report uses only classifications
+that match the current comment text. Unresolved posts keep their source IDs
+in the review queue. The report identifies pending classification and
+ingredient lookups during a partial run.
+
+## Further evaluation
 
 With more time, the evaluation should include a larger set of reviewed
 German and English comments covering informal symptoms, mixed sentiment and
