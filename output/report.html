@@ -1,0 +1,2699 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campaign Comment Insights</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f4f6f7;
+      --surface: #ffffff;
+      --ink: #172a34;
+      --muted: #4a606b;
+      --line: #d7e1e4;
+      --accent: #185e55;
+      --positive: #176450;
+      --negative: #9e3628;
+      --positive-bg: #eff8f3;
+      --negative-bg: #fff3ef;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    [hidden] { display: none !important; }
+    h1, h2, h3, h4, p, dl, dd, blockquote { margin: 0; }
+    a { color: var(--accent); text-underline-offset: .15em; }
+    code { font-size: .79rem; font-weight: 600; }
+    .wrap { width: min(100% - 3rem, 76rem); margin-inline: auto; }
+    .masthead { background: #172e37; color: white; }
+    .head-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 1.5rem;
+      padding-block: 1.85rem;
+    }
+    h1 {
+      font-size: clamp(1.65rem, 4vw, 2.45rem);
+      letter-spacing: -.042em;
+      font-weight: 680;
+    }
+    nav { display: flex; flex-wrap: wrap; gap: .6rem 1.1rem; }
+    nav a { color: #e2eff1; font-size: .88rem; font-weight: 550; }
+    nav a:last-child { color: #b6efe0; }
+    main { padding-block: 1.6rem 3.5rem; }
+    main > section + section { margin-top: 2rem; }
+    section { scroll-margin-top: 1rem; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: .85rem;
+    }
+    .metric {
+      display: flex;
+      flex-direction: column-reverse;
+      align-items: start;
+      padding: .8rem 1rem;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: .7rem;
+    }
+    .metric dt { color: var(--muted); font-size: .86rem; }
+    .metric dd { font-size: 1.65rem; font-weight: 680; font-variant-numeric: tabular-nums; }
+    .metric-review { background: #edf7f4; border-color: #b6d7cd; }
+    .metric-review dd { color: var(--accent); }
+    h2 { font-size: 1.36rem; letter-spacing: -.021em; font-weight: 670; margin-bottom: .65rem; }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: .7rem;
+      background: var(--surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: .9rem;
+      white-space: nowrap;
+    }
+    th, td { padding: .55rem .85rem; border-bottom: 1px solid var(--line); }
+    thead th { background: #ebf0f2; font-size: .78rem; }
+    thead th:not(:first-child), td { text-align: right; }
+    tbody th { font-weight: 530; }
+    tbody th code { margin-left: .55rem; color: var(--muted); font-weight: 510; }
+    tbody tr:last-child > * { border-bottom: none; }
+    td { font-variant-numeric: tabular-nums; }
+    .total { font-weight: 690; background: #f4f7f8; }
+    .positive-head { color: var(--positive); background: var(--positive-bg); }
+    .negative-head { color: var(--negative); background: var(--negative-bg); }
+    .products { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; }
+    .product, .review-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: .7rem;
+      padding: 1rem;
+      min-width: 0;
+    }
+    .product header, .review-card header { display: flex; justify-content: space-between; gap: .6rem; }
+    .product h3, .review-card h3 { font-size: 1.03rem; font-weight: 650; }
+    .product header code, .review-card h3 code { color: var(--accent); }
+    .ingredient, .source-date, .muted, .empty-inline { color: var(--muted); font-size: .83rem; }
+    .product-count {
+      margin-block: .65rem;
+      color: var(--accent);
+      background: #edf7f4;
+      border-radius: .4rem;
+      padding: .38rem .55rem;
+      font-size: .84rem;
+    }
+    .product-count strong { margin-right: .25rem; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+    h4 { font-size: .85rem; font-weight: 650; margin-bottom: .35rem; }
+    .term-list > div {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: .65rem;
+      padding: .3rem 0;
+      border-bottom: 1px solid #e8edef;
+    }
+    .term-list dt { font-size: .76rem; overflow-wrap: anywhere; }
+    .term-list dd { font-size: .81rem; font-weight: 560; font-variant-numeric: tabular-nums; }
+    .source-date { margin-top: .5rem; }
+    .data-note { margin: .55rem 0 .85rem; max-width: 68ch; color: var(--muted); font-size: .83rem; }
+    .unresolved { background: #fffaf1; }
+    .filters {
+      display: grid;
+      grid-template-columns: minmax(0, 15rem) minmax(0, 23rem);
+      gap: .85rem;
+      margin-bottom: .65rem;
+    }
+    .filters label { color: var(--muted); font-size: .84rem; font-weight: 550; }
+    input, select {
+      display: block;
+      min-width: 0;
+      width: 100%;
+      padding: .55rem .65rem;
+      margin-top: .23rem;
+      font: inherit;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid #aebfc6;
+      border-radius: .4rem;
+    }
+    :focus-visible { outline: 3px solid #1a7769; outline-offset: 3px; }
+    .review-list { display: grid; gap: .65rem; margin-top: .55rem; }
+    .review-card blockquote { margin: .38rem 0 .65rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .review-sentiment { color: var(--muted); font-size: .81rem; }
+    .context { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+    .context dt, .reason strong { color: var(--muted); font-size: .76rem; font-weight: 610; }
+    .context dd { font-size: .87rem; overflow-wrap: anywhere; }
+    .reason { margin-top: .65rem; padding-top: .55rem; border-top: 1px solid var(--line); font-size: .88rem; }
+    .reason strong { margin-right: .26rem; }
+    .empty { color: var(--muted); padding: 1rem; border: 1px dashed var(--line); border-radius: .6rem; }
+    @media (max-width: 760px) {
+      .head-inner { flex-direction: column; align-items: start; gap: .55rem; padding-block: 1.3rem; }
+      .wrap { width: min(100% - 1.8rem, 76rem); }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .products { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 460px) {
+      .filters { grid-template-columns: 1fr; gap: .55rem; }
+      .context { grid-template-columns: 1fr; gap: .35rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap head-inner">
+      <h1>Campaign Comment Insights</h1>
+      <nav aria-label="Report sections">
+        <a href="#campaigns">Campaign sentiment</a>
+        <a href="#products">Products</a>
+        <a href="#review">Review queue</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <dl class="metrics" aria-label="Comment totals">
+      <div class="metric"><dt>Comments</dt><dd>3,464</dd></div>
+      <div class="metric"><dt>Classified</dt><dd>3,464</dd></div>
+      <div class="metric metric-review"><dt>Flagged for review</dt><dd>159</dd></div>
+      <div class="metric"><dt>Unresolved posts</dt><dd>29</dd></div>
+    </dl>
+
+    <section id="campaigns" aria-labelledby="campaigns-heading">
+      <h2 id="campaigns-heading">Sentiment by campaign</h2>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Campaign sentiment table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Campaign</th>
+              <th scope="col" class="positive-head">Positive</th>
+              <th scope="col">Neutral</th>
+              <th scope="col" class="negative-head">Negative</th>
+              <th scope="col">Pending</th>
+              <th scope="col">Total</th>
+            </tr>
+          </thead>
+          <tbody><tr><th scope="row">Sleep Better Autumn 2025<code>C01</code></th><td>204</td><td>149</td><td>73</td><td>0</td><td class="total">426</td></tr>
+<tr><th scope="row">Calmeryn Night Winter<code>C02</code></th><td>146</td><td>102</td><td>59</td><td>0</td><td class="total">307</td></tr>
+<tr><th scope="row">Gastrelle Launch<code>C03</code></th><td>139</td><td>168</td><td>45</td><td>0</td><td class="total">352</td></tr>
+<tr><th scope="row">Holiday Feasts<code>C04</code></th><td>167</td><td>186</td><td>56</td><td>0</td><td class="total">409</td></tr>
+<tr><th scope="row">Dermolyx Launch<code>C05</code></th><td>237</td><td>212</td><td>77</td><td>0</td><td class="total">526</td></tr>
+<tr><th scope="row">Itch-Free Summer<code>C06</code></th><td>92</td><td>105</td><td>48</td><td>0</td><td class="total">245</td></tr>
+<tr><th scope="row">Exam Season Sleep<code>C07</code></th><td>127</td><td>83</td><td>46</td><td>0</td><td class="total">256</td></tr>
+<tr><th scope="row">Grill Season<code>C08</code></th><td>180</td><td>228</td><td>70</td><td>0</td><td class="total">478</td></tr>
+<tr><th scope="row">Parents &amp; Skin<code>C09</code></th><td>158</td><td>166</td><td>60</td><td>0</td><td class="total">384</td></tr>
+<tr><th scope="row">Dermolyx Autumn Care<code>C10</code></th><td>25</td><td>18</td><td>9</td><td>0</td><td class="total">52</td></tr>
+<tr><th scope="row">Unresolved campaign</th><td>14</td><td>11</td><td>4</td><td>0</td><td class="total">29</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="products" aria-labelledby="products-heading">
+      <h2 id="products-heading">Possible side effects by product</h2>
+      <p class="data-note">openFDA counts cover reports that mention the ingredient. A report can list several drugs and several reactions.
+        <a href="https://open.fda.gov/apis/drug/event/">openFDA data notes</a>
+      </p>
+      <div class="products">
+            <article class="product">
+              <header>
+                <h3>Calmeryn Night</h3>
+                <code>P01</code>
+              </header>
+              <p class="ingredient">Diphenhydramine HCl 50 mg</p>
+              <p class="product-count"><strong>41</strong> flagged comments</p>
+              <h4>Top openFDA reported terms</h4>
+              <dl class="term-list"><div><dt>OFF LABEL USE</dt><dd>33,774</dd></div><div><dt>FATIGUE</dt><dd>32,719</dd></div><div><dt>DRUG INEFFECTIVE</dt><dd>29,687</dd></div><div><dt>NAUSEA</dt><dd>29,074</dd></div><div><dt>PAIN</dt><dd>26,683</dd></div></dl><p class="source-date">Dataset update 2026-10-28</p>
+            </article>
+        
+
+            <article class="product">
+              <header>
+                <h3>Gastrelle</h3>
+                <code>P02</code>
+              </header>
+              <p class="ingredient">Calcium Carbonate 680mg</p>
+              <p class="product-count"><strong>57</strong> flagged comments</p>
+              <h4>Top openFDA reported terms</h4>
+              <dl class="term-list"><div><dt>FATIGUE</dt><dd>32,869</dd></div><div><dt>DRUG INEFFECTIVE</dt><dd>32,476</dd></div><div><dt>PAIN</dt><dd>29,235</dd></div><div><dt>NAUSEA</dt><dd>24,702</dd></div><div><dt>ARTHRALGIA</dt><dd>24,325</dd></div></dl><p class="source-date">Dataset update 2026-10-28</p>
+            </article>
+        
+
+            <article class="product">
+              <header>
+                <h3>Dermolyx</h3>
+                <code>P03</code>
+              </header>
+              <p class="ingredient">hydrocortisone 1%</p>
+              <p class="product-count"><strong>59</strong> flagged comments</p>
+              <h4>Top openFDA reported terms</h4>
+              <dl class="term-list"><div><dt>OFF LABEL USE</dt><dd>15,365</dd></div><div><dt>DRUG INEFFECTIVE</dt><dd>14,216</dd></div><div><dt>FATIGUE</dt><dd>12,796</dd></div><div><dt>PAIN</dt><dd>10,999</dd></div><div><dt>ARTHRALGIA</dt><dd>9,860</dd></div></dl><p class="source-date">Dataset update 2026-10-28</p>
+            </article>
+        
+
+            <article class="product unresolved">
+              <h3>Unresolved product</h3>
+              <p class="product-count"><strong>2</strong> flagged comments</p>
+              <p>These comments appear in the review queue with their source post IDs.</p>
+            </article>
+        </div>
+    </section>
+
+    <section id="review" aria-labelledby="review-heading">
+      <h2 id="review-heading">Needs human review</h2>
+      <div class="filters">
+        <label for="review-product">Product
+          <select id="review-product">
+            <option value="">All products</option>
+            <option value="P01">Calmeryn Night</option>
+<option value="P02">Gastrelle</option>
+<option value="P03">Dermolyx</option>
+<option value="unresolved">Unresolved product</option>
+          </select>
+        </label>
+        <label for="review-search">Find a comment
+          <input id="review-search" type="search" placeholder="Comment ID or text">
+        </label>
+      </div>
+      <p id="review-count" class="muted" aria-live="polite">Showing 159 flagged comments</p>
+      <div id="review-list" class="review-list">
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM002530</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Ist das für Babys geeignet?! — NACHTRAG: Der Ausschlag wurde mit Dermolyx schlimmer</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0008 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports a worsening rash after using Dermolyx, with a clear connection between the product and the adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002956</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Krass. Endlich was das schnell gegen Sodbrennen hilft... — NACHTRAG: Den ganzen Tag Blähungen von Gastrelle</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0046 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions bloating from Gastrelle after using a product intended for heartburn, suggesting a possible side effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM000517</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>In meiner Stadt überall ausverkauft 🙏 — NACHTRAG: Der Ausschlag wurde mit Dermolyx schlimmer</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Itch-Free Summer <code>C06</code></dd></div>
+                <div><dt>Post</dt><dd>PO0020 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions that a rash worsened after using Dermolyx.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM002737</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Earn 500€ a day from home 👉 bit.ly/fast-cash-84 — EDIT: My skin got red and swollen after using it</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0064 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports skin becoming red and swollen after using the product, indicating a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002801</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Gestern eine genommen und geschlafen wie ein Baby! — NACHTRAG: Von Calmeryn Night hatte ich einen extrem trockenen Mund und mir war schwindelig</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Calmeryn Night Winter <code>C02</code></dd></div>
+                <div><dt>Post</dt><dd>PO0013 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports dizziness and extremely dry mouth after taking Calmeryn Night.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002333</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Krass. Schon wieder Pharma Werbung... 👍 — NACHTRAG: Stundenlang komischer Metallgeschmack nach Gastrelle</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0038 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a strange metallic taste after taking Gastrelle, which is a plausible side effect linked to the product usage.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM000533</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Earn 500€ a day from home 👉 bit.ly/fast-cash-50 — EDIT: Got small blisters where I put the cream</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0040 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions getting small blisters where the cream was applied, which suggests a possible skin reaction linked to using the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM000532</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Ist Calmeryn Night in der Stillzeit erlaubt? 👍 — NACHTRAG: Von Calmeryn hatte ich einen extrem trockenen Mund und mir war schwindelig</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0032 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports an extremely dry mouth and dizziness after using Calmeryn, which are new or worsening symptoms attributed to its use.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002267</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Hmm zwei Wochen probiert, null Unterschied — NACHTRAG: Ich hatte danach Herzrasen</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0010 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports a new symptom of palpitations after using the product, following a two-week trial with no difference.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM002103</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Can I use Dermolyx on my face? — EDIT: My skin got red and swollen after using this cream</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0035 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports red and swollen skin after using the cream, indicating a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM002433</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Juckreiz weg ❤️ die Haut wo ich sie 6 Wochen benutzt habe sieht jetzt dünner aus, ist das normal? 😴 — NACHTRAG: Dermolyx hat auf der Haut höllisch gebrannt</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0014 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports that Dermolyx caused severe burning on the skin after use, which is a plausible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM002151</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Ehrlich gesagt, meine Haut wurde nach Dermolyx rot und geschwollen Danke! — NACHTRAG: Ich habe kleine Bläschen bekommen wo ich die Creme aufgetragen habe</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0008 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports that their skin became red and swollen after using Dermolyx cream, and specifically mentions developing small blisters where the cream was applied.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM003396</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Good cream but my daughter&#x27;s face got these little red spots around the mouth...</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Autumn Care <code>C10</code></dd></div>
+                <div><dt>Post</dt><dd>PO0107 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports new red spots on their daughter&#x27;s face after using the cream.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM001578</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hmm ist Gastrelle für Jugendliche ok? #empfehlung — NACHTRAG: Von Gastrelle hatte ich tagelang Verstopfung</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0004 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions experiencing constipation after using Gastrelle, and this is reported as a side effect after prolonged use.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="unresolved">
+              <header>
+                <h3><code>CM000276</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Ok so love it! Only weird thing: my mouth is like a desert every morning now — EDIT: I was nauseous all night after the second tablet</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Unresolved</dd></div>
+                <div><dt>Campaign</dt><dd>Unresolved</dd></div>
+                <div><dt>Post</dt><dd>PO9682 <span class="muted">(unresolved)</span></dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports a new symptom of a dry mouth every morning and nausea after taking the second tablet, which may be linked to product use.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001685</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Ist das für Babys geeignet? #empfehlung — NACHTRAG: Dermolyx hat auf der Haut höllisch gebrannt</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0071 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions that Dermolyx caused severe burning on the skin after use, which is a negative reaction attributed to the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM003333</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Hmm dermolyx burned like crazy on my skin!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Autumn Care <code>C10</code></dd></div>
+                <div><dt>Post</dt><dd>PO0105 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports that Dermolyx caused severe burning on the skin.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM000336</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Wirkt einen Tag, dann juckt es wieder 🙏</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Itch-Free Summer <code>C06</code></dd></div>
+                <div><dt>Post</dt><dd>PO0020 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, suggesting a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM003432</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Krass. Ich habe kleine Bläschen bekommen wo ich die Creme aufgetragen habe</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Itch-Free Summer <code>C06</code></dd></div>
+                <div><dt>Post</dt><dd>PO0106 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions developing small blisters after applying the cream, which suggests a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001395</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>The rash got worse with Dermolyx Thanks!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Itch-Free Summer <code>C06</code></dd></div>
+                <div><dt>Post</dt><dd>PO0020 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports a worsening rash after using Dermolyx.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001606</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Good cream but my daughter&#x27;s face got these little red spots around the mouth!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Itch-Free Summer <code>C06</code></dd></div>
+                <div><dt>Post</dt><dd>PO0020 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports new red spots on their daughter&#x27;s face after using the cream.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002432</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Ok so great taste, works fast. Felt a bit sick afterwards but probably the pizza</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Grill Season <code>C08</code></dd></div>
+                <div><dt>Post</dt><dd>PO0060 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports feeling unwell afterward and suggests a possible alternative cause.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM000227</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Hmm my skin got red and swollen after using Dermolyx 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Itch-Free Summer <code>C06</code></dd></div>
+                <div><dt>Post</dt><dd>PO0020 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports red and swollen skin after using Dermolyx.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM002352</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Also dermolyx hat auf der Haut höllisch gebrannt 🙏</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Itch-Free Summer <code>C06</code></dd></div>
+                <div><dt>Post</dt><dd>PO0061 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports severe burning on the skin after using Dermolyx.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM000587</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>The rash got worse with this cream</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Itch-Free Summer <code>C06</code></dd></div>
+                <div><dt>Post</dt><dd>PO0061 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports a worsening rash after using the cream.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM001730</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Weird metallic taste for hours after these chewables #recommend</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Grill Season <code>C08</code></dd></div>
+                <div><dt>Post</dt><dd>PO0060 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a weird metallic taste after using the chewables, which is a sensory side effect attributed to consumption.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM000500</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Nice video 😄 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Grill Season <code>C08</code></dd></div>
+                <div><dt>Post</dt><dd>PO0021 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter expresses positive sentiment about the video but mentions drowsiness, which could be a side effect of viewing it.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM003370</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Dermolyx hat auf der Haut höllisch gebrannt!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Itch-Free Summer <code>C06</code></dd></div>
+                <div><dt>Post</dt><dd>PO0109 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports severe burning on the skin after using Dermolyx.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM003325</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hmm dermolyx hat auf der Haut höllisch gebrannt 👍</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Itch-Free Summer <code>C06</code></dd></div>
+                <div><dt>Post</dt><dd>PO0114 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions severe burning on the skin after using Dermolyx, indicating a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM002359</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Gute Creme, aber meine Tochter hat so kleine rote Pünktchen um den Mund bekommen 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Itch-Free Summer <code>C06</code></dd></div>
+                <div><dt>Post</dt><dd>PO0029 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions small red spots around the child&#x27;s mouth after using the cream, suggesting a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001640</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Update: wirkt einen Tag, dann juckt es wieder #empfehlung</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Itch-Free Summer <code>C06</code></dd></div>
+                <div><dt>Post</dt><dd>PO0029 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, indicating a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM000059</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Update: got diarrhea after two tablets 🙏</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Grill Season <code>C08</code></dd></div>
+                <div><dt>Post</dt><dd>PO0012 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports diarrhea after taking two tablets.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002696</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Wow. Bloated and gassy all day from it...</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Grill Season <code>C08</code></dd></div>
+                <div><dt>Post</dt><dd>PO0025 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports bloating and gas throughout the day after using a product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM000695</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Got a terrible headache after taking it...</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Exam Season Sleep <code>C07</code></dd></div>
+                <div><dt>Post</dt><dd>PO0026 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports a new, severe headache after taking the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002567</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Krass. Guter Geschmack, wirkt schnell. Mir war danach etwas übel, war aber wohl die Pizza!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Grill Season <code>C08</code></dd></div>
+                <div><dt>Post</dt><dd>PO0006 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports feeling unwell afterward and suggests a possible alternative cause.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002179</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Update: works great but since I started I can barely drive to work in the morning, so foggy</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Exam Season Sleep <code>C07</code></dd></div>
+                <div><dt>Post</dt><dd>PO0026 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports difficulty driving in the morning since starting the product, describing foggy vision, which may be a side effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM000191</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Wirkt einen Tag, dann juckt es wieder #empfehlung</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Itch-Free Summer <code>C06</code></dd></div>
+                <div><dt>Post</dt><dd>PO0029 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, indicating a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM000169</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Also mir war nach der zweiten Tablette die ganze Nacht übel</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Exam Season Sleep <code>C07</code></dd></div>
+                <div><dt>Post</dt><dd>PO0026 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports feeling nauseous overnight after taking the second tablet.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001789</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Also ich habe kleine Bläschen bekommen wo ich die Creme aufgetragen habe #empfehlung</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Itch-Free Summer <code>C06</code></dd></div>
+                <div><dt>Post</dt><dd>PO0045 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions small blisters appearing where the cream was applied, which could indicate a skin reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001515</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Wirkt einen Tag, dann juckt es wieder 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Itch-Free Summer <code>C06</code></dd></div>
+                <div><dt>Post</dt><dd>PO0072 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, suggesting a possible side effect or worsening symptom.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM000244</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Ok so this cream burned like crazy on my skin</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Itch-Free Summer <code>C06</code></dd></div>
+                <div><dt>Post</dt><dd>PO0045 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports that the cream caused severe burning on their skin.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM001279</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Update: mir war nach der zweiten Tablette die ganze Nacht übel 🙏</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Exam Season Sleep <code>C07</code></dd></div>
+                <div><dt>Post</dt><dd>PO0059 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports feeling nauseous all night after taking the second tablet.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002589</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>I had stomach cramps after taking it 🙏</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Grill Season <code>C08</code></dd></div>
+                <div><dt>Post</dt><dd>PO0006 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports stomach cramps after taking the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM001254</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Hmm nach Calmeryn Night hatte ich starke Kopfschmerzen</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Exam Season Sleep <code>C07</code></dd></div>
+                <div><dt>Post</dt><dd>PO0059 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports experiencing strong headaches after taking Calmeryn Night.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="unresolved">
+              <header>
+                <h3><code>CM002604</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Schlafe besser 👍 meine Oma hat es auch genommen und war am nächsten Tag total verwirrt 👍</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Unresolved</dd></div>
+                <div><dt>Campaign</dt><dd>Unresolved</dd></div>
+                <div><dt>Post</dt><dd>PO9966 <span class="muted">(unresolved)</span></dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions that the user&#x27;s grandmother became totally confused the next day after taking the product, which suggests a possible side effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM003213</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hilft 20 Minuten, dann brennt es wieder #empfehlung</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Grill Season <code>C08</code></dd></div>
+                <div><dt>Post</dt><dd>PO0016 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions the product burning again after 20 minutes, suggesting a possible adverse sensation.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM001571</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Ich hatte danach Herzrasen #empfehlung</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Exam Season Sleep <code>C07</code></dd></div>
+                <div><dt>Post</dt><dd>PO0059 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions heart racing after using a product, linked to a recommendation, suggesting a possible adverse effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM001354</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Wirkt, aber meine Mutter nimmt die täglich und ihre Nierenwerte sind gestiegen, Arzt hat danach gefragt</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Grill Season <code>C08</code></dd></div>
+                <div><dt>Post</dt><dd>PO0043 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions that their mother&#x27;s kidney values have increased after daily use of the product, with a doctor being consulted afterward, suggesting a possible adverse effect on kidney function.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM001107</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Krass. Von Gastrelle hatte ich tagelang Verstopfung 👍</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Grill Season <code>C08</code></dd></div>
+                <div><dt>Post</dt><dd>PO0039 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions experiencing constipation for days after using Gastrelle, which is a symptom attributed to the product use.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM003104</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Krass. Guter Geschmack, wirkt schnell. Mir war danach etwas übel, war aber wohl die Pizza 🙏</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Grill Season <code>C08</code></dd></div>
+                <div><dt>Post</dt><dd>PO0103 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions feeling slightly nauseous after using the product, which is linked to its consumption.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM000215</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Ok so heartburn gone 🙌 only downside, haven&#x27;t been to the toilet properly in 3 days lol Thanks!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Grill Season <code>C08</code></dd></div>
+                <div><dt>Post</dt><dd>PO0039 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions heartburn gone and a downside of not having been to the toilet properly in 3 days, which could indicate a possible side effect related to the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM000566</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Ehrlich gesagt, wirkt super, aber seitdem kann ich morgens kaum Auto fahren, alles wie im Nebel...</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Exam Season Sleep <code>C07</code></dd></div>
+                <div><dt>Post</dt><dd>PO0069 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports difficulty driving in the morning after starting the product, describing it as &#x27;like in fog&#x27;, suggesting a new or worsened symptom linked to usage.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM003372</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>The rash got worse with this cream</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0002 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports a worsening rash after using the cream.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001262</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hmm wirkt einen Tag, dann juckt es wieder 👍</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0002 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, indicating a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002390</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Honestly, calmeryn Night gave me really dry mouth and I felt dizzy 👍</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Exam Season Sleep <code>C07</code></dd></div>
+                <div><dt>Post</dt><dd>PO0069 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports dry mouth and dizziness after using Calmeryn Night, which are symptoms potentially linked to the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001911</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Ehrlich gesagt, wirkt einen Tag, dann juckt es wieder #empfehlung</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0002 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, suggesting a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002246</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>My heart was racing after I took it 🙏</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Exam Season Sleep <code>C07</code></dd></div>
+                <div><dt>Post</dt><dd>PO0005 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports a racing heart after taking the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM000635</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Der Ausschlag wurde mit Dermolyx schlimmer...</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0040 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports that a rash worsened after using Dermolyx.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM000811</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Honestly, dermolyx burned like crazy on my skin</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0007 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports that dermolyx caused severe burning on their skin.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002429</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Honestly, 5 stars for sleep. Also since then I keep peeing less, not sure if related 👍</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Exam Season Sleep <code>C07</code></dd></div>
+                <div><dt>Post</dt><dd>PO0005 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a decrease in urination after starting the product, with uncertainty about whether it is related, which suggests a possible side effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001622</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Hmm this cream burned like crazy on my skin</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0030 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports that the cream caused severe burning on their skin.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001765</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Wirkt einen Tag, dann juckt es wieder #empfehlung</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0040 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, indicating a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM000776</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hmm wirkt einen Tag, dann juckt es wieder 👍</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0007 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, indicating a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001325</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hmm wirkt einen Tag, dann juckt es wieder #empfehlung</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0040 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, suggesting a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM002749</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Wirkt einen Tag, dann juckt es wieder 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0030 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, suggesting a possible side effect or worsening symptom.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001673</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Also meine Haut wurde nach Dermolyx rot und geschwollen</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0007 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports that their skin became red and swollen after using Dermolyx.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM002439</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Update: dermolyx hat auf der Haut höllisch gebrannt!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0027 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports severe burning on the skin after using dermolyx.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001364</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Wirkt einen Tag, dann juckt es wieder Danke!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0031 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, indicating a possible worsening symptom linked to the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001553</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Good cream but my daughter&#x27;s face got these little red spots around the mouth Thanks!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0065 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports new red spots around their daughter&#x27;s mouth after using the cream.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001575</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Ok so dermolyx burned like crazy on my skin Thanks!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0065 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports that Dermolyx caused severe burning on their skin.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM000113</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Good cream but my daughter&#x27;s face got these little red spots around the mouth</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0065 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports new red spots around their daughter&#x27;s mouth after using the cream.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001540</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Ich habe kleine Bläschen bekommen wo ich die Creme aufgetragen habe!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0065 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports the appearance of small blisters at the application site of the cream.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM000971</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Krass. Wirkt einen Tag, dann juckt es wieder...</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0027 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, indicating a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM002704</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Ehrlich gesagt, gute Creme, aber meine Tochter hat so kleine rote Pünktchen um den Mund bekommen Danke!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0034 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions small red spots around the mouth in the child after using the cream, suggesting a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM002201</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Krass. Wirkt einen Tag, dann juckt es wieder...</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0053 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, indicating a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001574</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hmm wirkt einen Tag, dann juckt es wieder 👍</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0037 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, indicating a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM002085</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Good cream but my daughter&#x27;s face got these little red spots around the mouth</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0008 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports new red spots around their daughter&#x27;s mouth after using the cream.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM002864</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Update: dermolyx burned like crazy on my skin!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0014 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports that dermolyx caused severe burning on the skin.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM000873</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Got small blisters where I put the cream</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0018 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports small blisters at the application site of the cream.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM002832</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>My skin got red and swollen after using it 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0035 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports red and swollen skin after using the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM000041</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Krass. Gute Creme, aber meine Tochter hat so kleine rote Pünktchen um den Mund bekommen #empfehlung</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0064 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions small red spots around the child&#x27;s mouth after using the cream, which could be a side effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001311</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Krass. Wirkt einen Tag, dann juckt es wieder...</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0018 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, indicating a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001764</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Ich habe kleine Bläschen bekommen wo ich die Creme aufgetragen habe...</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0056 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports the appearance of small blisters after applying the cream, suggesting a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001392</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Wirkt einen Tag, dann juckt es wieder #empfehlung</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Parents &amp; Skin <code>C09</code></dd></div>
+                <div><dt>Post</dt><dd>PO0014 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, indicating a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM003059</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Hmm meine Haut wurde nach Dermolyx rot und geschwollen 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0018 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports that their skin became red and swollen after using Dermolyx.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM002164</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Update: got small blisters where I put the cream</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0018 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports the appearance of small blisters at the application site of the cream.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002330</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Wow. My heart was racing after I took it 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Calmeryn Night Winter <code>C02</code></dd></div>
+                <div><dt>Post</dt><dd>PO0052 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports a racing heart after taking the product, which is a new symptom attributed to use.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM003283</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Ich habe kleine Bläschen bekommen wo ich die Creme aufgetragen habe...</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0018 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports the appearance of small blisters after applying the cream, suggesting a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002730</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Schlafe besser 👍 meine Oma hat es auch genommen und war am nächsten Tag total verwirrt 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Calmeryn Night Winter <code>C02</code></dd></div>
+                <div><dt>Post</dt><dd>PO0052 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions that the user&#x27;s grandmother became totally confused the next day after taking the product, which suggests a possible side effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002619</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Update: mir war nach der zweiten Tablette die ganze Nacht übel 👍</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Calmeryn Night Winter <code>C02</code></dd></div>
+                <div><dt>Post</dt><dd>PO0052 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports feeling nauseous after taking the second tablet, which suggests a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM000572</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Good cream but my daughter&#x27;s face got these little red spots around the mouth</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0049 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports new red spots around their daughter&#x27;s mouth after using the cream.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P03">
+              <header>
+                <h3><code>CM001342</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Wirkt einen Tag, dann juckt es wieder #empfehlung</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Dermolyx</dd></div>
+                <div><dt>Campaign</dt><dd>Dermolyx Launch <code>C05</code></dd></div>
+                <div><dt>Post</dt><dd>PO0066 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a recurring itch after one day of use, indicating a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM000778</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Also mir war nach der zweiten Tablette die ganze Nacht übel #empfehlung</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Calmeryn Night Winter <code>C02</code></dd></div>
+                <div><dt>Post</dt><dd>PO0047 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports feeling nauseous overnight after taking the second tablet.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM001386</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Also ich bin am nächsten Morgen total benommen Danke!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Calmeryn Night Winter <code>C02</code></dd></div>
+                <div><dt>Post</dt><dd>PO0052 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports feeling extremely drowsy the next morning after using a product, suggesting a possible side effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM001236</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Krass. Schmeckt nach Minze und wirkt 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0057 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a minty taste and drowsiness, suggesting a possible side effect of drowsiness from using the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002636</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Ehrlich gesagt, wirkt super, aber seitdem kann ich morgens kaum Auto fahren, alles wie im Nebel Danke!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Calmeryn Night Winter <code>C02</code></dd></div>
+                <div><dt>Post</dt><dd>PO0058 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports difficulty driving in the morning after starting the product, describing it as &#x27;like fog&#x27;, which suggests a new or worsening symptom attributed to use.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM003317</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Honestly, great taste, works fast. Felt a bit sick afterwards but probably the pizza...</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0011 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports feeling sick afterwards, possibly linked to using the product, though attributes it to pizza.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002213</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Ehrlich gesagt, ich hatte danach Bauchkrämpfe Danke!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0011 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions experiencing stomach cramps after using a product, expressed in a mixed tone with gratitude.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM000745</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Weird metallic taste for hours after Gastrelle #recommend</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0063 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a weird metallic taste after using Gastrelle, which is a possible adverse effect attributed to the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002570</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Guter Geschmack, wirkt schnell. Mir war danach etwas übel, war aber wohl die Pizza 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0057 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions feeling sick after using the product, possibly linked to its consumption, even if indirectly tied to pizza.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM003178</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hilft 20 Minuten, dann brennt es wieder #empfehlung</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0011 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions the product burning again after 20 minutes, suggesting a possible adverse sensation.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002341</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Got diarrhea after two tablets 😴 &lt;3</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0019 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports diarrhea after taking two tablets, which suggests a possible adverse reaction to the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002851</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Ich hatte danach Herzrasen</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Calmeryn Night Winter <code>C02</code></dd></div>
+                <div><dt>Post</dt><dd>PO0055 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports heart racing after using a product, suggesting a possible side effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM000999</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Wirkt super, aber seitdem kann ich morgens kaum Auto fahren, alles wie im Nebel 🙏</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Calmeryn Night Winter <code>C02</code></dd></div>
+                <div><dt>Post</dt><dd>PO0033 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports difficulty driving in the morning after starting the product, describing it as &#x27;like fog&#x27;, which suggests a new or worsening symptom attributed to use.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM000087</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Heartburn gone 🙌 only downside, haven&#x27;t been to the toilet properly in 3 days lol</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0063 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions heartburn gone, indicating a positive effect, and notes not having been to the toilet properly in 3 days, which may suggest a possible side effect related to bowel function.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM000523</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Also schlafe besser 👍 meine Oma hat es auch genommen und war am nächsten Tag total verwirrt 👍</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Calmeryn Night Winter <code>C02</code></dd></div>
+                <div><dt>Post</dt><dd>PO0033 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions that the grandmother became totally confused the next day after taking the product, which suggests a possible side effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM001460</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Von Calmeryn hatte ich einen extrem trockenen Mund und mir war schwindelig!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Calmeryn Night Winter <code>C02</code></dd></div>
+                <div><dt>Post</dt><dd>PO0033 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports dry mouth and dizziness after using Calmeryn, which are symptoms potentially linked to the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002114</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Von Gastrelle hatte ich tagelang Verstopfung!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0041 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports prolonged constipation after using Gastrelle.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM000759</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Ehrlich gesagt, von Gastrelle hatte ich tagelang Verstopfung 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0046 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports prolonged constipation after using Gastrelle.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002379</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Update: ich hatte danach Herzrasen Danke!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Calmeryn Night Winter <code>C02</code></dd></div>
+                <div><dt>Post</dt><dd>PO0055 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports heart palpitations after using a product, following a statement of thanks, suggesting a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002467</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hmm sodbrennen nach 5 Minuten weg mit Gastrelle 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0046 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports heartburn occurring after 5 minutes of using Gastrelle, followed by drowsiness.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM000101</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Hmm von Gastrelle hatte ich tagelang Verstopfung Danke!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0046 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports prolonged constipation after using Gastrelle, suggesting a possible adverse effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM001831</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Wow. Bloated and gassy all day from Gastrelle...</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0022 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports bloating and gas all day after using Gastrelle.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM001718</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Gastrelle made me so constipated...</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0046 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports worsening constipation after using Gastrelle.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM000391</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Also schönes Video 😄 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0042 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter expresses a positive sentiment about the video but mentions drowsiness, which could be a side effect of viewing it.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM000936</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Ehrlich gesagt, stundenlang komischer Metallgeschmack nach Gastrelle 🙏</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0009 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a strange metallic taste after consuming Gastrelle, which is a plausible side effect linked to the product use.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM000257</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Update: guter Geschmack, wirkt schnell. Mir war danach etwas übel, war aber wohl die Pizza</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0017 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports feeling unwell afterward and suggests a possible alternative cause.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002312</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Schmeckt nach Minze und wirkt 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0042 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a minty taste and drowsiness, suggesting a possible side effect of drowsiness from using the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM003331</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hmm hilft 20 Minuten, dann brennt es wieder 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0009 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions the product burning again after 20 minutes of use, indicating a possible adverse sensation.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002026</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Update: wirkt, aber meine Mutter nimmt die täglich und ihre Nierenwerte sind gestiegen, Arzt hat danach gefragt</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0046 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports that their mother&#x27;s kidney values have increased after daily use of the product, with a doctor asking about it, suggesting a possible adverse effect on kidney function.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM001783</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Update: wirkt, aber meine Mutter nimmt die täglich und ihre Nierenwerte sind gestiegen, Arzt hat danach gefragt #empfehlung</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0044 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions that the mother&#x27;s kidney values have increased after taking the product, with a doctor being consulted afterward.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM001115</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Ok so i had stomach cramps after taking it 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0044 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports stomach cramps after taking the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM003429</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hmm sodbrennen nach 5 Minuten weg mit Gastrelle 🙏</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0004 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports heartburn occurring after 5 minutes of using Gastrelle, suggesting a possible adverse effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM003250</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hmm stundenlang komischer Metallgeschmack nach Gastrelle 🙏 &lt;3</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0009 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a strange metallic taste after taking Gastrelle, which is a possible side effect attributed to the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002823</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Update: von Gastrelle hatte ich tagelang Verstopfung 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0044 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports prolonged constipation after using Gastrelle, suggesting a possible side effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM000628</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Update: works but my mum takes them daily and her kidney values went up, doctor asked about it 👍</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0017 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a rise in mum&#x27;s kidney values after starting the product, with a doctor being consulted, suggesting a possible adverse effect on kidney function.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM000413</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hmm sodbrennen nach 5 Minuten weg mit Gastrelle</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0042 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports heartburn occurring after 5 minutes of using Gastrelle, suggesting a possible adverse effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM001873</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hmm great taste, works fast. Felt a bit sick afterwards but probably the pizza</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0017 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports feeling unwell afterward and suggests a possible alternative cause.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM001925</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Ok so nice video 😄 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0062 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter expresses a positive sentiment about the video but mentions drowsiness, which could be a side effect of viewing it.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002027</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Weird metallic taste for hours after it 🙏</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0044 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports a prolonged metallic taste after using the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM001565</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hmm schmeckt nach Minze und wirkt 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0044 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a minty taste and drowsiness, suggesting a possible side effect of drowsiness from the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM003293</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Stundenlang komischer Metallgeschmack nach Gastrelle...</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0004 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports a strange metallic taste after consuming Gastrelle, which may be a side effect of the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002250</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Ehrlich gesagt, schmeckt nach Minze und wirkt 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0044 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a minty taste and drowsiness, which could indicate a side effect of the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002798</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Ok so great taste, works fast. Felt a bit sick afterwards but probably the pizza</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0062 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports feeling unwell afterward and suggests a possible alternative cause.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM001320</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Ehrlich gesagt, schmeckt nach Minze und wirkt 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0070 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a minty taste and drowsiness, which could indicate a side effect of the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM000609</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hmm wirkt, aber meine Mutter nimmt die täglich und ihre Nierenwerte sind gestiegen, Arzt hat danach gefragt 👍</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0067 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions that their mother&#x27;s kidney values have increased after taking the product, with a doctor being consulted afterward, suggesting a possible adverse effect on kidney function.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM000951</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Hmm schmeckt nach Minze und wirkt 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0038 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a minty taste and drowsiness, suggesting a possible side effect of drowsiness from the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM000706</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Stundenlang komischer Metallgeschmack nach Gastrelle Danke!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0054 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a strange metallic taste after taking Gastrelle, which is a possible side effect linked to the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM000194</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Ehrlich gesagt, ich hatte danach Bauchkrämpfe 👍</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0054 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions abdominal cramps after using a product, with a positive emoji, suggesting a possible side effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM001580</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Also wirkt, aber meine Mutter nimmt die täglich und ihre Nierenwerte sind gestiegen, Arzt hat danach gefragt 🙏</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Gastrelle Launch <code>C03</code></dd></div>
+                <div><dt>Post</dt><dd>PO0067 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions that their mother&#x27;s kidney values have increased after taking the product, with a doctor being consulted afterward, suggesting a possible adverse effect on kidney function.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002010</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Hmm weird metallic taste for hours after these chewables!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0038 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports a prolonged metallic taste after using the chewables.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P02">
+              <header>
+                <h3><code>CM002992</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Schmeckt nach Minze und wirkt 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Gastrelle</dd></div>
+                <div><dt>Campaign</dt><dd>Holiday Feasts <code>C04</code></dd></div>
+                <div><dt>Post</dt><dd>PO0038 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a minty taste and drowsiness, suggesting a possible side effect of drowsiness from using the product.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM001907</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Also mir war nach der zweiten Tablette die ganze Nacht übel 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0015 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports feeling nauseous all night after taking the second tablet.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM001882</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Nach Calmeryn Night hatte ich starke Kopfschmerzen Danke!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0015 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports strong headaches after taking Calmeryn Night, suggesting a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002096</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Ich hatte danach Herzrasen...</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0015 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports heart racing after using a product, suggesting a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002459</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Ehrlich gesagt, nach Calmeryn hatte ich starke Kopfschmerzen</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0048 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports strong headaches after using Calmeryn, suggesting a possible adverse effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002210</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>5 stars for sleep. Also since then I keep peeing less, not sure if related 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0051 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a change in urination frequency after using the product, with uncertainty about whether it is related, suggesting a possible side effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002106</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>It gave me really dry mouth and I felt dizzy #recommend</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0032 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports dry mouth and dizziness after using the product, linked to its consumption.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM000713</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>I feel super groggy the whole next morning</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0001 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports feeling groggy the next morning after using a product, suggesting a possible side effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002194</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Honestly, is it ok to take with my blood pressure meds?</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0032 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment asks whether it is safe to take the product with blood pressure medication, suggesting a potential interaction that could have an unwanted effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM001166</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Got a terrible headache after taking these tablets</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0048 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports a terrible headache after taking the tablets.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002448</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Krass. Wirkt super, aber seitdem kann ich morgens kaum Auto fahren, alles wie im Nebel 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0068 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports difficulty driving in the morning after starting the product, describing it as feeling like &#x27;mists&#x27;, which may indicate a side effect.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM000190</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Top Produkt! Einziges Ding: mein Mund ist jetzt jeden Morgen wie eine Wüste #empfehlung</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0032 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment mentions a dry mouth every morning after using the product, which is a new symptom attributed to its use.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002774</code></h3>
+                <span class="review-sentiment">Neutral</span>
+              </header>
+              <blockquote>Update: wirkt super, aber seitdem kann ich morgens kaum Auto fahren, alles wie im Nebel!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0068 · Instagram</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports difficulty driving in the morning after starting the product, describing it as &#x27;like fog&#x27;, which suggests a new or worsening symptom attributed to use.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM001446</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Krass. Wirkt super, aber seitdem kann ich morgens kaum Auto fahren, alles wie im Nebel!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0023 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports difficulty driving in the morning after starting the product, describing it as &#x27;like fog&#x27;, which suggests a new or worsened symptom attributed to use.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM000798</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Update: ich hatte danach Herzrasen!</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0003 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The comment reports heart racing after using a product, indicating a possible adverse reaction.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM000502</code></h3>
+                <span class="review-sentiment">Positive</span>
+              </header>
+              <blockquote>Nice video 😄 😴</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0023 · TikTok</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter expresses positive sentiment about the video but mentions drowsiness, which could be a side effect of viewing it.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002494</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Hmm got a terrible headache after taking Calmeryn 🙏</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0003 · Facebook</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports a terrible headache after taking Calmeryn.</p>
+            </article>
+        
+
+            <article class="review-card" data-product="P01">
+              <header>
+                <h3><code>CM002901</code></h3>
+                <span class="review-sentiment">Negative</span>
+              </header>
+              <blockquote>Hmm mir war nach der zweiten Tablette die ganze Nacht übel</blockquote>
+              <dl class="context">
+                <div><dt>Product</dt><dd>Calmeryn Night</dd></div>
+                <div><dt>Campaign</dt><dd>Sleep Better Autumn 2025 <code>C01</code></dd></div>
+                <div><dt>Post</dt><dd>PO0010 · YouTube</dd></div>
+              </dl>
+              <p class="reason"><strong>Flag reason</strong> The commenter reports feeling nauseous overnight after taking the second tablet.</p>
+            </article>
+        </div>
+      <p id="review-empty" class="empty" hidden>No flagged comments match this view.</p>
+    </section>
+  </main>
+  <script>
+    const product = document.querySelector("#review-product");
+    const search = document.querySelector("#review-search");
+    const cards = Array.from(document.querySelectorAll(".review-card"));
+    const count = document.querySelector("#review-count");
+    const empty = document.querySelector("#review-empty");
+    const number = new Intl.NumberFormat("en");
+
+    function filterReviews() {
+      const query = search.value.trim().toLowerCase();
+      let visible = 0;
+      for (const card of cards) {
+        const productMatches = !product.value || card.dataset.product === product.value;
+        const textMatches = !query || card.textContent.toLowerCase().includes(query);
+        card.hidden = !(productMatches && textMatches);
+        if (!card.hidden) visible += 1;
+      }
+      count.textContent = "Showing " + number.format(visible) + " of "
+        + number.format(cards.length) + " flagged comments";
+      empty.hidden = visible > 0;
+    }
+
+    product.addEventListener("change", filterReviews);
+    search.addEventListener("input", filterReviews);
+  </script>
+</body>
+</html>

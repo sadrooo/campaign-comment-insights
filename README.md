@@ -4,15 +4,21 @@ This take-home project for the WEFRA LIFE Innovation Hub imports German and
 English campaign comments into SQLite, flags possible side effects for human
 review, and generates a local web report.
 
+The completed run classified **3,464 comments** and flagged **159** for human
+review. See the [classification CSV](output/classified_comments.csv) and
+[HTML report](output/report.html). Download the HTML report and open it in a
+browser to use the review filters.
+
 ## Run the complete pipeline
 
-Put the `data` folder from the exercise archive next to the Python files.
-It should contain `delivery_1` and `delivery_2`. The pipeline uses Python's
-standard library and an active Ollama installation with the local model
-described below. An internet connection is needed for the initial openFDA
-lookups and model download. The pipeline was tested with Python 3.12 and 3.13.
+The supplied `data/delivery_1` and `data/delivery_2` folders contain the source
+CSV exports. Run the commands from the repository root with Python and
+Ollama running locally. An internet connection is needed for the first
+openFDA lookups and model download. The pipeline uses only Python's standard
+library and was tested with Python 3.12 and 3.13.
 
 ```bash
+ollama pull qwen3:4b-instruct-2507-q4_K_M
 python3 pipeline.py data/delivery_1
 python3 pipeline.py data/delivery_2
 ```
@@ -110,8 +116,10 @@ lookups were also reused.
 
 The subsequent quality check found reasons that needed repair. On macOS, the
 repair run processed 366 invalid reasons with 187 model calls and 179
-identical-text reuses. The refreshed report shows **159 comments flagged for
-review**, with classifications exported for all 3,464 comments.
+identical-text reuses. The refreshed report shows 41 flagged comments for
+Calmeryn Night, 57 for Gastrelle, 59 for Dermolyx and 2 with an unresolved
+product. I rebuilt the CSV and HTML from the saved results with zero model
+calls and verified that both files matched byte for byte.
 
 ## Import openFDA reported terms
 
@@ -199,15 +207,16 @@ ingredient lookups during a partial run.
 
 ## Labelled sample evaluation
 
-I compared the initial model output with the supplied labelled sample on
-19 matching current comment texts. The text of `CM001235` differed from the
-labelled version, so that row was excluded.
+I compared the initial and final outputs with the supplied
+[labelled_sample.csv](labelled_sample.csv) on 19 matching current comment
+texts. The text of `CM001235` differed from the labelled version, so that row
+was excluded.
 
-| Label | Agreement on 19 comments |
-|---|---:|
-| Topic | 13 |
-| Sentiment | 14 |
-| Side-effect flag | 18 |
+| Label | Initial agreement out of 19 | Final agreement out of 19 |
+|---|---:|---:|
+| Topic | 13 | 16 |
+| Sentiment | 14 | 16 |
+| Side-effect flag | 18 | 19 |
 
 The model flagged 2 of the 3 positive reference examples and gave 0 false
 alarms among the 16 negative examples. It missed `CM001873`, where the
@@ -219,7 +228,10 @@ the second screening rule for this kind of wording in English and German.
 The audit also found 366 results whose reason copied a placeholder sentence
 from the initial prompt. The revised pipeline treats these rows as pending
 and reuses the other valid results. Repeated copies of unrelated promotional
-comments accounted for some topic disagreements in the sample.
+comments accounted for some topic disagreements in the initial run. The
+final output flags all 3 positive reference examples, with 0 false alarms
+on the 16 negative examples. These examples guided the changes and serve as
+a regression check.
 
 With more time, I would evaluate a larger, independently reviewed sample of
 German and English comments covering informal symptoms, mixed sentiment and
