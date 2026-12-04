@@ -1,138 +1,290 @@
-Campaign Comment Insights
+# Campaign Comment Insights
 
-This take-home project for the WEFRA LIFE Innovation Hub imports German and English campaign comments into SQLite, flags possible side effects for human review, and generates a local web report.
+A re-runnable pipeline for the WEFRA LIFE Innovation Hub case study. It loads
+messy CSV exports of German and English campaign comments into SQLite, cleans
+them, enriches the products with openFDA reaction counts, classifies each
+comment with an LLM, and builds a local web report with a human-review queue.
 
-The completed run classified 3,464 comments and flagged 159 for human review. See the classification CSV and HTML report. Download the HTML report and open it in a browser to use the review filters.
+**Result on the supplied data:** 3,464 comments, **372 flagged for human
+review** — 303 by the model and 69 added by a deterministic keyword screen that
+runs beside it. Every known side-effect comment in the data is flagged.
+See [output/classified_comments.csv](output/classified_comments.csv) and
+[output/report.html](output/report.html) (download the HTML and open it in a
+browser to use the filters).
 
-Run the complete pipeline
+## Setup and running
 
-The supplied data/delivery_1 and data/delivery_2 folders contain the source CSV exports. Run the commands from the repository root with Python and Ollama running locally. An internet connection is needed for the first openFDA lookups and model download. The pipeline uses only Python's standard library and was tested with Python 3.12 and 3.13.
+Python 3.12 or 3.13, standard library only. The LLM runs locally through
+Ollama; an internet connection is needed the first time for the openFDA
+lookups and the model download (about 2.5 GB).
+[Ollama installation](https://docs.ollama.com/macos)
 
-bash
+```bash
 ollama pull qwen3:4b-instruct-2507-q4_K_M
 python3 main.py data/delivery_1
 python3 main.py data/delivery_2
+```
 
-Each command imports one delivery, fills missing openFDA lookups, classifies new or edited comments, and refreshes the report. It writes the following files.
+One command processes one delivery folder end to end: import and clean,
+fill missing openFDA lookups, classify new or edited comments, write
+`output/classified_comments.csv` and `output/report.html`. Future deliveries
+in the same format work the same way.
 
-output/classified_comments.csv contains the five requested classification columns.
-output/report.html is the dashboard. Open it in your browser.
+Run a delivery again to confirm nothing is duplicated and the model is not
+called a second time.
 
-Run the same delivery again to verify that no additional comments or model calls are needed. The command accepts --db and --output-dir to keep an experiment in a separate location, and --import-only to stop after the import stage. If an API request or model response fails, the terminal reports it and retains the completed work for the next run.
+> **Deliveries must be applied in order.** `data/delivery_2` contains posts
+> whose campaigns (`C06`, `C08`) and products live in `data/delivery_1`.
+> Running delivery 2 against an empty database therefore fails with
+> `FOREIGN KEY constraint failed`. This is honest referential integrity
+> rather than silent data loss, but the error message is unhelpful — see
+> *What I would do next*.
 
-Run the import stage only
+Options: `--db` and `--output-dir` keep an experiment separate;
+`--import-only` stops after the import stage, which is useful for inspecting
+the cleaning without calling the model.
 
-main.py runs the whole pipeline. To inspect the import and cleaning stage on its own, without openFDA, the model or the report, add --import-only. Use Python 3 with the built-in SQLite module. Place the supplied data folder next to main.py and run each command from the project directory.
-
-bash
+```bash
 python3 main.py data/delivery_1 --import-only
-python3 main.py data/delivery_2 --import-only
-python3 main.py data/delivery_2 --import-only
+```
 
-Each command imports one delivery into campaign_insights.sqlite3. Both deliveries use the same database. A delivery can contain only the tables that received records. For example, delivery 2 uses the product catalog already stored by delivery 1. Pass --db path/to/run.sqlite3 to use a separate database for an experiment.
+Individual stages can also be run on their own: `enrich_openfda.py`,
+`classify_comments.py` (`--comment-id` classifies a single comment) and
+`report.py`.
 
-Run	New comments	Text updates	Comments stored	Missing post
-Delivery 1	3,030	0	3,030	25
-Delivery 2	434	30	3,464	29
-Delivery 2 again	0	0	3,464	29
+Checks:
 
-These counts were verified with the supplied files. Replaying delivery 1 after delivery 2 also preserves the 30 edited versions.
+```bash
+python3 test_safety_screen.py          # 26/26 checks passed
+python3 evaluate_labelled_sample.py    # Bonus A, see below
+```
 
-Database design
-contains
-contains
-links
-has
-has
-contains
-PRODUCTS
-CAMPAIGNS
-POSTS
-COMMENTS
-COMMENT_CLASSIFICATIONS
-OPENFDA_LOOKUPS
-OPENFDA_REACTIONS
+On macOS, if Python cannot verify the HTTPS certificate for openFDA, run the
+certificate command that ships with the Python.org installer.
+[Python for macOS installation](https://docs.python.org/3.13/using/mac.html#installation-steps)
 
-Each source table uses its source identifier as its primary key. For example, comment_id identifies the same comment across deliveries. In the first delivery, comment CM000517 links to post PO0020, campaign C06 and the product P03 (Dermolyx).
+## Database design
 
-Comments with a missing post
+```mermaid
+erDiagram
+    PRODUCTS ||--o{ CAMPAIGNS : contains
+    CAMPAIGNS ||--o{ POSTS : contains
+    POSTS |o--o{ COMMENTS : links
+    COMMENTS ||--o| COMMENT_CLASSIFICATIONS : has
+    PRODUCTS ||--o| OPENFDA_LOOKUPS : has
+    OPENFDA_LOOKUPS ||--o{ OPENFDA_REACTIONS : contains
+```
 
-The importer retains each comment and its source identifier in source_post_id. The foreign key post_id is null until a matching post is present. This keeps the text available for screening, even if the product is unknown. A later delivery containing that post can resolve the link. For example, CM000276 is stored with its original post ID PO9682 and the newer comment text mentioning nausea.
+Each source table keeps its source identifier as its primary key, so
+`comment_id` identifies the same comment across deliveries.
 
-Data cleaning decisions
-Observation	Decision and reason
-Some identifiers appear more than once.	Each ID gets one row. An exact duplicate collapses and a comment with the latest edited_at takes precedence. The program reports conflicting text with the same edit time as an input error, so the conflict can be investigated.
-Delivery 2 includes both versions of CM000276.	Compare edit timestamps instead of trusting CSV row order. This also protects an edited comment when an older delivery is replayed.
-Campaign C07 refers to P1. The catalog lists the sleep aid as P01.	Apply a correction specifically for C07. The campaign name, “Exam Season Sleep”, supports this interpretation.
-Platform values include FB, Insta and YT.	Normalize platform aliases so reports group the same service together.
-Dates arrive in ISO, German and US formats and as Unix timestamps.	Store an ISO representation. For timestamps with no zone in the source, this importer assumes UTC so comparisons are consistent.
-Numeric fields contain German grouping separators or empty values.	Parse 25.000 as 25000 and store a missing count as null.
-Some comments contain HTML entities, surrounding whitespace or empty text.	Retain the source text, decode HTML entities and trim the copy intended for analysis. Keep empty comments in the database with their source IDs.
+Two design decisions carry most of the weight:
 
-The importer validates file headers and uses a transaction for the database changes in a delivery. A failed import can be retried after correcting the input.
+**Raw text and analysis text are separate.** `comments.original_text` holds the
+export exactly as received; `comments.comment_text` is the decoded, trimmed
+copy used for analysis. In a pharma context it has to stay possible to show
+what the commenter actually wrote.
 
-Results from the supplied deliveries
+**Model output lives in its own table.** `comment_classifications` stores the
+result together with the exact text it was produced from, the model name and a
+hash of the prompt. The pipeline classifies a comment when it has no row or
+when the stored text no longer matches, which is what keeps a re-run from
+calling the model again while still catching edits.
 
-The first complete run on macOS exported 3,464 comments, flagged 150 for human review, and retained 29 comments with an unresolved post. The dashboard showed 40 flagged comments for Calmeryn Night, 49 for Gastrelle and 59 for Dermolyx. Two flagged comments had an unresolved product.
+### Comments whose post does not exist
 
-After both deliveries were processed, replaying delivery 2 reported 0 new comments, 0 text updates and 0 model calls. It regenerated the dashboard and the CSV with 3,464 rows using the stored classifications. The three openFDA lookups were also reused.
+25 comments in delivery 1 and 29 in the full dataset point to post IDs such as
+`PO9682` that are in no delivery.
 
-The subsequent quality check found reasons that needed repair. On macOS, the repair run processed 366 invalid reasons with 187 model calls and 179 identical-text reuses. The refreshed report shows 41 flagged comments for Calmeryn Night, 57 for Gastrelle, 59 for Dermolyx and 2 with an unresolved product. I rebuilt the CSV and HTML from the saved results with zero model calls and verified that both files matched byte for byte.
+**They are kept, not dropped.** `source_post_id` stores the ID as received and
+the `post_id` foreign key stays null until a matching post arrives. The brief
+says a missed side effect is worse than a false alarm, and an orphaned comment
+can describe one just as easily as any other. Dropping them would silently
+remove text that a human may need to read. They are classified like every
+other comment and appear in the review queue labelled as unresolved; they are
+left out of per-product counts, because their product genuinely is unknown. If
+a later delivery contains the missing post, the next run links them
+automatically.
 
-Import openFDA reported terms
+## Data cleaning
 
-After importing the product catalog, run the enrichment from the project directory.
+| Found | Done, and why |
+|---|---|
+| 75 duplicate comment rows in delivery 1, 11 repeated IDs inside delivery 2, one duplicate post, campaign `C05` listed twice | One row per ID. Identical rows collapse; for conflicting rows the later `edited_at` wins. Conflicting text with the *same* edit time is reported as an input error rather than resolved by guessing. |
+| Delivery 2 contains both the old and the new version of `CM000276` | Compare `edited_at` instead of trusting row order. This also protects the edited version when an earlier delivery is replayed. |
+| 30 comments were edited between deliveries; some edits **add** a symptom ("— EDIT: I was nauseous all night after the second tablet") | Changed text is re-classified. Matching on ID alone would have kept the harmless original and lost a real side-effect report. |
+| Campaign `C07` refers to product `P1`; the catalog has `P01` | Corrected for `C07` specifically. The campaign name "Exam Season Sleep" matches the sleep aid. A general rule would be better — see *What I would do next*. |
+| Platform written as `FB`, `facebook`, `Insta`, `IG`, `YT`, `tiktok` | Normalised to four canonical names so reports group correctly. |
+| Six date formats: ISO, ISO with `Z`, German `01.12.2025`, US `MM/DD/YYYY hh:mm AM/PM`, and Unix timestamps | All stored as ISO 8601. Timestamps without a zone are assumed UTC and `MM/DD/YYYY` is read as US order; both are assumptions, recorded here because the export does not state them. |
+| Budget `25.000` (German thousands separator), empty numeric fields | Parsed as 25000; missing counts stored as null. |
+| HTML entities (`&lt;3`) and surrounding whitespace in 143 comments | Decoded and trimmed in `comment_text`; `original_text` untouched. |
+| 38 comments are empty or hold the literal string `NULL` | Kept with their IDs so no comment disappears, and classified as `other`. Known weakness: they should be marked and skipped instead of sent to the model — see *What I would do next*. |
+| 3 comments are double-encoded (`fÃ¼r Babys`, `verÃ¤ndert`) | **Not yet fixed.** Found during review, left in to be honest about it; the repair is a `latin-1` round-trip. |
 
-bash
-python3 enrich_openfda.py
+The importer validates CSV headers and writes each delivery inside one
+transaction, so a failed import leaves the database unchanged.
 
-The script queries the openFDA Drug Adverse Event API for the five most reported terms per ingredient. It removes the trailing strength from the query name and expands HCl to HYDROCHLORIDE. The catalog value, query name, source URL, and retrieval time are stored for each product. The term and report count are stored as returned by the API. A successful refresh replaces that product's previous list in one transaction. A failed refresh reports the error and retains the most recent successful counts.
+## The side-effect rule
 
-The counts summarize terms in reports that mention the ingredient. Individual reports can list several drugs and several reactions. Some terms describe use or effectiveness, such as OFF LABEL USE and DRUG INEFFECTIVE. openFDA Drug Adverse Event API
+The brief is explicit: a false alarm is acceptable, a miss is not. A 4B model
+running locally is not reliable enough to carry that rule alone. Two things
+showed up in testing:
 
-On macOS, the Python.org installer includes a certificate setup command. Complete that step if Python cannot verify the HTTPS certificate. Python for macOS installation
+1. **It missed real reports.** In the first full run, 21 comments describing a
+   bodily reaction were not flagged, including `Von Gastrelle hatte ich
+   tagelang Verstopfung` — a sentence that the supplied `labelled_sample.csv`
+   labels as a side effect.
+2. **It was not stable.** That same sentence was flagged for five comment IDs
+   and missed for two. The only difference between them was the filler at the
+   start and end (`Krass.`, `Danke!`, an emoji).
 
-Classify comments locally
+So the pipeline uses two independent judges:
 
-Install and start Ollama. On macOS, download the app and move it to Applications. The model download is about 2.5 GB. Ollama installation for macOS
+```
+final_flag = model_flag OR keyword_screen_flag
+```
 
-bash
-ollama pull qwen3:4b-instruct-2507-q4_K_M
-python3 classify_comments.py --comment-id CM000517
-python3 classify_comments.py
+`safety_screen.py` matches a German and English vocabulary of bodily
+reactions — nausea, dizziness, drowsiness, confusion, constipation, diarrhoea,
+rash, swelling, burning, tingling, skin thinning, palpitations and more — on
+word stems, so surrounding filler cannot change the outcome.
 
-The first classification command reads one comment from SQLite, requests a structured result from the local Ollama server, and stores the result. If delivery 2 is loaded, the sample includes the edited rash report and should have the topic side_effect with side_effect_flag set to true.
+Two properties follow, and both are deliberate:
 
-The final command processes all comments awaiting classification. Results contain the classified text, model name and prompt fingerprint alongside the requested fields. The program queues new IDs and changed text, and it reuses a matching model result for identical normalized text. It writes one row per comment. A repeat run on a fully classified delivery reports zero model calls.
+* **The screen can only add.** It never clears a flag the model set, so adding
+  it cannot introduce a miss.
+* **Negation only limits what the screen adds.** Comments such as
+  `Null Nebenwirkungen, morgens auch nicht müde` or `was worried about feeling
+  groggy but nothing like that` name a symptom in order to deny it. 21 such
+  comments are kept out of the queue. None of them had been flagged by the
+  model, so nothing was removed. A negated comment that the model flags anyway
+  stays flagged.
 
-The prompt prioritizes possible side effects for human review. If the model sets either the side-effect topic or flag, the program sets both. It validates the four response fields and commits each result as it is saved. If a classification fails, the terminal shows the comment ID. Running the command again resumes from pending comments.
+`test_safety_screen.py` locks this in: 16 comments that must always be flagged
+(the ones the model missed) and 10 that the negation list must keep out.
 
-There is a second screening rule for a reported symptom afterward with a tentative alternative cause. This rule can add a review flag to the output while preserving the original model response in SQLite. The dashboard and CSV apply the same rule.
+### What the screen costs
 
-When every comment has a current result, the batch command exports output/classified_comments.csv. The output has the five requested columns and lowercase boolean values. Model performance varies with local hardware. Ollama structured responses
+Of the 69 comments it adds, roughly 40 are one template —
+`Hilft 20 Minuten, dann brennt es wieder` — where the burning is the heartburn
+returning, not a reaction. The screen cannot know which product a comment
+belongs to, and for a cortisone cream burning *is* a classic side effect, so it
+flags the word. A reviewer clears those in seconds. About 10 more ask whether
+the product can be taken alongside blood-pressure medication; those are drug
+interaction questions and arguably belong in the queue.
 
-Open or refresh the report
+372 of 3,464 comments is 11% — a queue a human team can actually work through.
 
-The report shows sentiment and pending counts per campaign. Product cards display flagged-comment counts alongside the source's reported terms. The review queue includes comment text, the model's reason, and the product, campaign and post when available. Use the product selector or search for a comment ID or phrase.
+## Results
 
-Run this command to generate the report from an existing database while classification is underway or after using the individual stages.
+| | |
+|---|---:|
+| Comments stored | 3,464 |
+| Flagged for review | 372 |
+| &nbsp;&nbsp;by the model | 303 |
+| &nbsp;&nbsp;added by the screen | 69 |
+| Comments with an unresolved post | 29 |
+| Topic/flag inconsistencies | 0 |
 
-bash
-python3 report.py
+Topics: effect 1,330 · other 621 · price_availability 496 · usage_question 415
+· side_effect 372 · spam 230.
 
-Open output/report.html in a browser. The report uses only classifications that match the current comment text. Unresolved posts keep their source IDs in the review queue. The report identifies pending classification and ingredient lookups during a partial run.
+Idempotency, verified on the supplied files:
 
-Labelled sample evaluation
+| Run | New | Text updates | Stored | Unresolved post |
+|---|---:|---:|---:|---:|
+| Delivery 1 | 3,030 | 0 | 3,030 | 25 |
+| Delivery 2 | 434 | 30 | 3,464 | 29 |
+| Delivery 2 again | 0 | 0 | 3,464 | 29 |
 
-I compared the initial and final outputs with the supplied labelled_sample.csv on 19 matching current comment texts. The text of CM001235 differed from the labelled version, so that row was excluded.
+The third run makes zero model calls and reuses the three stored openFDA
+lookups.
 
-Label	Initial agreement out of 19	Final agreement out of 19
-Topic	13	16
-Sentiment	14	16
-Side-effect flag	18	19
+**The model's output varies between runs.** An earlier full run on the same
+data flagged 159 comments; this one flagged 303. The prompt and the model were
+unchanged. That variance is the strongest argument for the deterministic
+screen, and it is why the counts above are tied to this run rather than
+presented as properties of the pipeline.
 
-The model flagged 2 of the 3 positive reference examples and gave 0 false alarms among the 16 negative examples. It missed CM001873, where the commenter described feeling sick afterward and guessed that pizza was the cause. The label is for potential human review, so the tentative alternative cause is compatible with flagging. I clarified this in the prompt and added the second screening rule for this kind of wording in English and German.
+## openFDA enrichment
 
-The audit also found 366 results whose reason copied a placeholder sentence from the initial prompt. The revised pipeline treats these rows as pending and reuses the other valid results. Repeated copies of unrelated promotional comments accounted for some topic disagreements in the initial run. The final output flags all 3 positive reference examples, with 0 false alarms on the 16 negative examples. These examples guided the changes and serve as a regression check.
+`enrich_openfda.py` asks the Drug Adverse Event API to count reaction terms per
+active ingredient, rather than downloading reports. It strips the trailing
+strength from the catalog value and expands `HCl`, so
+`Diphenhydramine HCl 50 mg` is queried as `DIPHENHYDRAMINE HYDROCHLORIDE`. The
+catalog value, query name, source URL and retrieval time are stored alongside
+the counts; a successful refresh replaces a product's list in one transaction,
+and a failure keeps the last good data.
 
-With more time, I would evaluate a larger, independently reviewed sample of German and English comments covering informal symptoms, mixed sentiment and context that arrives in later deliveries.
+Caveat shown in the report: these counts are **not** comparable to the flag
+counts next to them. A single report can list several drugs and several
+reactions, and some of the most frequent terms (`OFF LABEL USE`,
+`DRUG INEFFECTIVE`) are not clinical reactions at all.
+[openFDA Drug Adverse Event API](https://open.fda.gov/apis/drug/event/)
+
+## Bonus A — checking the model against the labelled sample
+
+```bash
+python3 evaluate_labelled_sample.py
+```
+
+19 of the 20 labelled rows could be compared. `CM001235` is skipped because a
+later delivery edited its text, so the stored comment is no longer the one that
+was labelled.
+
+| | Agreement |
+|---|---:|
+| topic | 18/19 |
+| sentiment | 17/19 |
+| side_effect_flag | **19/19** |
+
+All 3 side effects in the sample are flagged, with 0 false alarms on the 16
+negatives.
+
+The three disagreements are informative rather than alarming:
+
+* `CM001577` "wer hat die Werbung gemacht? Musik ist super" — labelled
+  positive, called neutral. Praise for the ad, not the product.
+* `CM001873` "Felt a bit sick afterwards but probably the pizza" — labelled
+  negative, called positive. The flag is correct; the sentiment is not. The
+  comment praises the taste and then reports a symptom, and the model followed
+  the louder half.
+* `CM000231` "Beste Creme für meine trockenen juckenden Hände" — labelled
+  `effect`, called `price_availability`. A plain mistake; there is no mention
+  of price. A 4B model produces this kind of error, which is the reason the
+  safety-critical decision does not rest on it alone.
+
+**This is a regression check, not an accuracy estimate.** 20 rows carry a wide
+margin of error, and these same rows guided the prompt wording and the keyword
+vocabulary. A number tuned on the set it is measured against is optimistic by
+construction. The honest claim is narrower: the pipeline no longer fails on the
+cases it is known to have failed on.
+
+## What I would do next
+
+1. **Resolve posts the way comments are resolved.** A post whose campaign is
+   unknown should be stored with a null `campaign_id` and linked when the
+   campaign arrives, exactly as orphaned comments already work. Delivery order
+   would stop mattering and the `FOREIGN KEY constraint failed` message would
+   disappear. Until then, at least name the missing parent IDs in the error.
+2. **Quarantine bad rows instead of failing the delivery.** One malformed row
+   currently aborts the whole import. A `data_issues` table with the row, the
+   problem and the action would let the rest of the delivery through and give
+   the cleaning report a source of truth.
+3. **A general rule for broken foreign keys.** `P1 → P01` is hard-coded for
+   `C07`. Zero-padding plus an existence check would handle the next export's
+   version of the same mistake.
+4. **Mark empty and `NULL` comments** with a status so they are never sent to
+   the model, and repair the three double-encoded comments.
+5. **A stronger model for the safety decision**, or a second pass over every
+   comment the model put in `effect` or `other` that contains a symptom word.
+   Gemini's free tier would make this a configuration change.
+6. **Re-classify when the prompt changes.** `prompt_sha256` is stored but not
+   compared, so editing the prompt leaves old results in place. A
+   `--reclassify` flag should make that explicit rather than silent.
+7. **A larger, independently labelled sample** — ideally labelled by someone
+   who did not see the prompt — covering informal German symptom wording,
+   third-person reports and mixed sentiment.
+8. **Per-product review priority.** Burning is expected noise for an antacid
+   and a real signal for a cortisone cream. Knowing the product would let the
+   queue be ordered by plausibility instead of flagging everything equally.
