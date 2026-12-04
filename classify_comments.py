@@ -10,6 +10,8 @@ from datetime import datetime, timezone
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 
+from safety_screen import screen_text
+
 
 MODEL = "qwen3:4b-instruct-2507-q4_K_M"
 TOPICS = ("effect", "side_effect", "price_availability", "usage_question", "other", "spam")
@@ -17,21 +19,6 @@ SENTIMENTS = ("positive", "neutral", "negative")
 RESULT_FIELDS = ("topic", "sentiment", "side_effect_flag", "reason")
 OUTPUT_FIELDS = ("comment_id", *RESULT_FIELDS)
 PLACEHOLDER_REASON = "a short english sentence grounded in the comment."
-
-UNCERTAIN_REACTION_PATTERNS = (
-    re.compile(
-        r"\b(?<!never )(?<!not )(?<!haven't )(?<!hadn't )(?:felt|was feeling)\s+"
-        r"(?:(?:a bit|a little|slightly|quite|very|really)\s+)?"
-        r"(?:sick|nauseous|dizzy|unwell)\s+afterwards?\b[^.!?;]*"
-        r"\b(?:probably|possibly|maybe|perhaps|could have been|might have been)\b"
-    ),
-    re.compile(
-        r"\b(?:mir (?:war|wurde)|(?:war|wurde) mir) danach\s+"
-        r"(?:(?:etwas|ein wenig|ein bisschen|leicht|sehr)\s+)?"
-        r"(?:übel|schwindelig|schwindlig)\b[^.!?;]*"
-        r"\b(?:wohl|wahrscheinlich|vermutlich|vielleicht|könnte)\b"
-    ),
-)
 
 RESPONSE_FORMAT = {
     "type": "object",
@@ -127,15 +114,10 @@ def screen_for_review(row):
     if result["reason"].strip().casefold() == PLACEHOLDER_REASON:
         result.update(dict.fromkeys(RESULT_FIELDS))
         return result
-    text = " ".join(result["comment_text"].casefold().split())
-    if not result["side_effect_flag"] and any(
-        pattern.search(text) for pattern in UNCERTAIN_REACTION_PATTERNS
-    ):
-        result.update(
-            topic="side_effect",
-            side_effect_flag=True,
-            reason="The comment reports feeling unwell afterward and suggests a possible alternative cause.",
-        )
+    if not result["side_effect_flag"]:
+        flagged, reason = screen_text(result["comment_text"])
+        if flagged:
+            result.update(topic="side_effect", side_effect_flag=True, reason=reason)
     return result
 
 
