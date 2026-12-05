@@ -262,29 +262,41 @@ cases it is known to have failed on.
 
 ## What I would do next
 
-1. **Resolve posts the way comments are resolved.** A post whose campaign is
+**The side-effect rule**
+
+1. **A stronger model for the safety decision**, or a second pass over every
+   comment the model put in `effect` or `other` that contains a symptom word.
+   Gemini's free tier would make this a configuration change.
+2. **Per-product review priority.** Burning is expected noise for an antacid
+   and a real signal for a cortisone cream. Knowing the product would let the
+   queue be ordered by plausibility instead of flagging everything equally.
+3. **A larger, independently labelled sample** — ideally labelled by someone
+   who did not see the prompt — covering informal German symptom wording,
+   third-person reports and mixed sentiment.
+4. **Re-classify when the prompt changes.** `prompt_sha256` is stored but not
+   compared, so editing the prompt leaves old results in place. A
+   `--reclassify` flag should make that explicit rather than silent.
+
+**Data integrity**
+
+5. **Resolve posts the way comments are resolved.** A post whose campaign is
    unknown should be stored with a null `campaign_id` and linked when the
    campaign arrives, exactly as orphaned comments already work. Delivery order
    would stop mattering and the `FOREIGN KEY constraint failed` message would
    disappear. Until then, at least name the missing parent IDs in the error.
-2. **Quarantine bad rows instead of failing the delivery.** One malformed row
+6. **Quarantine bad rows instead of failing the delivery.** One malformed row
    currently aborts the whole import. A `data_issues` table with the row, the
-   problem and the action would let the rest of the delivery through and give
-   the cleaning report a source of truth.
-3. **A general rule for broken foreign keys.** `P1 → P01` is hard-coded for
-   `C07`. Zero-padding plus an existence check would handle the next export's
-   version of the same mistake.
-4. **Mark empty and `NULL` comments** with a status so they are never sent to
+   problem and the action would let the rest of the delivery through, give the
+   cleaning report a source of truth, and replace the hard-coded `P1 → P01`
+   fix for `C07` with a general rule: zero-padding plus an existence check,
+   with anything still unresolved quarantined rather than guessed.
+7. **Mark empty and `NULL` comments** with a status so they are never sent to
    the model, and repair the three double-encoded comments.
-5. **A stronger model for the safety decision**, or a second pass over every
-   comment the model put in `effect` or `other` that contains a symptom word.
-   Gemini's free tier would make this a configuration change.
-6. **Re-classify when the prompt changes.** `prompt_sha256` is stored but not
-   compared, so editing the prompt leaves old results in place. A
-   `--reclassify` flag should make that explicit rather than silent.
-7. **A larger, independently labelled sample** — ideally labelled by someone
-   who did not see the prompt — covering informal German symptom wording,
-   third-person reports and mixed sentiment.
-8. **Per-product review priority.** Burning is expected noise for an antacid
-   and a real signal for a cortisone cream. Knowing the product would let the
-   queue be ordered by plausibility instead of flagging everything equally.
+
+**Running it for real**
+
+8. **Notice when a delivery looks wrong.** Nothing currently watches the shape
+   of a run. A delivery whose flag rate drops from 11% to 1%, or whose model
+   calls all fail, finishes quietly with a report that looks fine. Storing
+   per-run counts and comparing them with the previous run would turn that
+   into a warning instead of a silent gap in the review queue.
